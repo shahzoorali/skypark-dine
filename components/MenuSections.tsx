@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Menu, MenuCategory } from '@/lib/menu';
 import { CategoryNav } from './CategoryNav';
 import { MenuItemCard } from './MenuItemCard';
@@ -14,8 +14,30 @@ export function MenuSections({
   source: Menu['source'];
   arDemo: boolean;
 }) {
-  const [activeId, setActiveId] = useState(categories[0]?.id ?? '');
+  const [query, setQuery] = useState('');
+  const [vegOnly, setVegOnly] = useState(false);
   const sectionRefs = useRef(new Map<string, HTMLElement>());
+
+  const q = query.trim().toLowerCase();
+  const visibleCategories = useMemo(
+    () =>
+      categories
+        .map(category => ({
+          ...category,
+          items: category.items.filter(
+            item =>
+              (!vegOnly || item.diet === 'veg') &&
+              (!q ||
+                item.name.toLowerCase().includes(q) ||
+                item.description?.toLowerCase().includes(q)),
+          ),
+        }))
+        .filter(category => category.items.length > 0),
+    [categories, q, vegOnly],
+  );
+
+  const [activeId, setActiveId] = useState(categories[0]?.id ?? '');
+  const filtering = Boolean(q) || vegOnly;
 
   // Scroll-spy: the pill follows the guest's scroll rather than only the
   // other way round.
@@ -33,7 +55,7 @@ export function MenuSections({
 
     for (const element of sectionRefs.current.values()) observer.observe(element);
     return () => observer.disconnect();
-  }, [categories]);
+  }, [visibleCategories]);
 
   function scrollTo(id: string) {
     setActiveId(id);
@@ -42,9 +64,56 @@ export function MenuSections({
 
   return (
     <>
-      <CategoryNav categories={categories} activeId={activeId} onSelect={scrollTo} />
+      <div className="filters">
+        <label className="search">
+          <span className="sr-only">Search the menu</span>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+            <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
+          </svg>
+          <input
+            type="search"
+            placeholder="Search dishes"
+            value={query}
+            onChange={event => setQuery(event.target.value)}
+            enterKeyHint="search"
+          />
+        </label>
+        <button
+          type="button"
+          className="vegtoggle"
+          aria-pressed={vegOnly}
+          onClick={() => setVegOnly(value => !value)}
+        >
+          <span className="diet diet--veg" aria-hidden="true" />
+          Veg only
+        </button>
+      </div>
 
-      {categories.map(category => (
+      <CategoryNav
+        categories={visibleCategories}
+        activeId={
+          visibleCategories.some(category => category.id === activeId)
+            ? activeId
+            : visibleCategories[0]?.id ?? ''
+        }
+        onSelect={scrollTo}
+      />
+
+      {filtering && visibleCategories.length === 0 ? (
+        <div className="empty">
+          <p>No dishes match{q ? ` “${query.trim()}”` : ''}.</p>
+          <button
+            type="button"
+            className="empty__reset"
+            onClick={() => { setQuery(''); setVegOnly(false); }}
+          >
+            Clear filters
+          </button>
+        </div>
+      ) : null}
+
+      {visibleCategories.map(category => (
         <section
           key={category.id}
           id={category.id}

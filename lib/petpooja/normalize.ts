@@ -1,6 +1,18 @@
 import type { Menu, MenuCategory, MenuItem, Diet } from '@/lib/menu';
 import type { PetpoojaMenuResponse, PetpoojaItem } from './types';
 
+/**
+ * PetPooja names carry internal kitchen/area tags such as "[De]" or "[sc]"
+ * (e.g. "Fish Tikka [De]"). Guests should never see them.
+ */
+export function cleanName(name: string): string {
+  return name
+    .replace(/\s*\[[^\]]*\]\s*/g, ' ')
+    .replace(/\s*\[[^\]]*$/, '') // a tag left unclosed at the end, e.g. "Burger ["
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 /** PetPooja attribute ids: 1 = veg, 2 = non-veg, 24 = egg (per their catalog docs). */
 function toDiet(attributeId?: string): Diet {
   switch (attributeId) {
@@ -28,7 +40,7 @@ function normalizeItem(raw: PetpoojaItem): MenuItem {
 
   return {
     id: raw.itemid,
-    name: raw.itemname.trim(),
+    name: cleanName(raw.itemname),
     description: raw.itemdescription?.trim() || undefined,
     price,
     fromPrice: hasVariations && variationPrices.length > 1,
@@ -65,7 +77,7 @@ export function normalizeMenu(
     .filter(c => c.active !== '0')
     .map(c => ({
       id: c.categoryid,
-      name: c.categoryname.trim(),
+      name: cleanName(c.categoryname),
       rank: num(c.categoryrank, 9999),
       timings: c.categorytimings || undefined,
       items: (itemsByCategory.get(c.categoryid) ?? []).sort(

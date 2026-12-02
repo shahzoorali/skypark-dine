@@ -15,8 +15,9 @@ export function MenuHeader({ tableNo, cartCount = 0, onCartClick }: Props) {
         className="header__logo"
         src="/brand/skypark-logo.png"
         alt="SKYPARK"
-        width={120}
+        width={81}
         height={28}
+        style={{ width: "auto", height: 28 }}
         priority
       />
 

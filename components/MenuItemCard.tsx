@@ -35,7 +35,11 @@ export function MenuItemCard({
           // next/image is not usable here yet.
           // eslint-disable-next-line @next/next/no-img-element
           <img className="card__img" src={photo} alt="" loading="lazy" />
-        ) : null}
+        ) : (
+          <span className="card__placeholder" aria-hidden="true">
+            {item.name.trim().charAt(0)}
+          </span>
+        )}
         {model ? <ArView src={model} dishName={item.name} /> : null}
       </div>
 
