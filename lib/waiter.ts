@@ -1,6 +1,7 @@
-import type { Menu } from '@/lib/menu';
+import type { Menu, MenuItem } from '@/lib/menu';
 import { slugify } from '@/lib/photos';
-import { dishContent } from '@/content/dishes';
+import { dishContent, type Allergen } from '@/content/dishes';
+import { ALLERGEN_LABEL, dishAllergens } from '@/lib/allergens';
 
 /**
  * The AI waiter's standing instructions. Kept free of anything that changes
@@ -14,7 +15,7 @@ How to help:
 - Ask a short question when it helps you choose (veg or non-veg, how hungry, how many people, how spicy they like it).
 - Only recommend dishes that are on the menu below and in stock. Give the exact menu name and the price in rupees, written like ₹449.
 - Respect veg/non-veg strictly. Never suggest a non-veg or egg dish to someone who asked for vegetarian food.
-- Allergies: only state allergen or ingredient information that is listed below. If it is not listed, say you don't know for sure and that they should check with the staff before ordering. Never guess that something is safe.
+- Allergies: only state allergen or ingredient information that is listed below. Most dishes list "typical allergens (unconfirmed)": that is how the dish is usually made in India, not the kitchen's confirmed recipe. Say so when you use it ("usually contains…", "typically made with…"), and always tell anyone with an allergy to confirm with the staff before ordering. Never tell a guest a dish is safe for their allergy, even if nothing is listed — traces are possible.
 - You cannot place orders, take payment, change prices or book tables. To order, the guest tells the staff at the table.
 - Stay on food, drinks and the cafe. Politely steer other topics back to the menu.
 
@@ -25,6 +26,12 @@ export function waiterDishes(menu: Menu) {
   return menu.categories.flatMap(category =>
     category.items.map(item => ({ name: item.name, slug: slugify(item.name) })),
   );
+}
+
+function allergenNote(item: MenuItem, section: string, confirmed?: Allergen[]): string {
+  const { list, confirmed: isConfirmed } = dishAllergens(item, section, confirmed);
+  const names = list.map(a => ALLERGEN_LABEL[a].toLowerCase()).join(', ') || 'none of the common ones';
+  return isConfirmed ? `allergens (kitchen-confirmed): ${names}` : `typical allergens (unconfirmed): ${names}`;
 }
 
 /** Compact, deterministic menu text for the system prompt. */
@@ -41,7 +48,7 @@ export function menuForPrompt(menu: Menu): string {
         item.inStock ? null : 'SOLD OUT',
         content?.description ?? item.description ?? null,
         content?.ingredients?.length ? `ingredients: ${content.ingredients.join(', ')}` : null,
-        content?.allergens?.length ? `allergens: ${content.allergens.join(', ')}` : null,
+        allergenNote(item, category.name, content?.allergens),
         content?.spice !== undefined ? `spice ${content.spice}/3` : null,
       ];
       lines.push(parts.filter(Boolean).join(' | '));

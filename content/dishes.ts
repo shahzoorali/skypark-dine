@@ -16,7 +16,7 @@
 
 export type Allergen =
   | 'gluten' | 'dairy' | 'egg' | 'nuts' | 'peanuts'
-  | 'soy' | 'fish' | 'shellfish' | 'sesame' | 'mustard' | 'celery';
+  | 'soy' | 'fish' | 'shellfish' | 'sesame' | 'mustard' | 'celery' | 'sulphite';
 
 export type GalleryMedia =
   | { type: 'photo'; src: string; alt: string }
@@ -26,6 +26,11 @@ export interface DishContent {
   /** Longer story than PetPooja's line; shown instead of it when present. */
   description?: string;
   ingredients?: string[];
+  /**
+   * Kitchen-CONFIRMED allergens. Only fill this in once the chef has checked
+   * the recipe: the page then shows them as confirmed. Leave it out and the
+   * page shows the typical estimate from lib/allergens.ts, labelled as such.
+   */
   allergens?: Allergen[];
   /** 0 = not spicy … 3 = very hot. */
   spice?: 0 | 1 | 2 | 3;
@@ -45,7 +50,6 @@ export const dishContent: Record<string, DishContent> = {
     description:
       'Wings marinated overnight in our house peri-peri, chargrilled and finished with a squeeze of lime.',
     ingredients: ['Chicken wings', 'Peri-peri chilli', 'Garlic', 'Lemon', 'Smoked paprika', 'Oregano'],
-    allergens: ['mustard'],
     spice: 2,
     portion: 'Good to share between 2',
     prepMinutes: 15,

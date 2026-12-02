@@ -5,7 +5,8 @@ import { findDish, relatedDishes } from '@/lib/dish';
 import { itemPhoto, slugify } from '@/lib/photos';
 import { itemModel } from '@/lib/models';
 import { reviews, summarize } from '@/lib/reviews';
-import type { Allergen, GalleryMedia } from '@/content/dishes';
+import type { GalleryMedia } from '@/content/dishes';
+import { ALLERGEN_LABEL, dishAllergens } from '@/lib/allergens';
 import { ArView } from '@/components/ArView';
 import { DishGallery } from '@/components/DishGallery';
 import { ReviewForm } from '@/components/ReviewForm';
@@ -23,10 +24,6 @@ type Props = {
 
 const DIET_LABEL = { veg: 'Vegetarian', nonveg: 'Non-vegetarian', egg: 'Contains egg', unknown: '' };
 const SPICE_LABEL = ['Not spicy', 'Mild', 'Medium hot', 'Very hot'];
-const ALLERGEN_LABEL: Record<Allergen, string> = {
-  gluten: 'Gluten', dairy: 'Dairy', egg: 'Egg', nuts: 'Tree nuts', peanuts: 'Peanuts', soy: 'Soy',
-  fish: 'Fish', shellfish: 'Shellfish', sesame: 'Sesame', mustard: 'Mustard', celery: 'Celery',
-};
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
@@ -62,6 +59,7 @@ export default async function DishPage({ params, searchParams }: Props) {
   ]);
   const rating = summarize(approved);
   const description = content.description ?? item.description;
+  const allergens = dishAllergens(item, category.name, content.allergens);
   const menuHref = withTable(`/menu/${slugify(category.name)}`, table);
 
   return (
@@ -130,20 +128,14 @@ export default async function DishPage({ params, searchParams }: Props) {
         </section>
       ) : null}
 
-      <section className="dish__section">
-        <h2 className="dish__h2">Allergens</h2>
-        {content.allergens?.length ? (
+      {allergens.list.length ? (
+        <section className="dish__section">
+          <h2 className="dish__h2">{allergens.confirmed ? 'Allergens' : 'Typical allergens'}</h2>
           <ul className="tags tags--warn">
-            {content.allergens.map(allergen => <li key={allergen}>{ALLERGEN_LABEL[allergen]}</li>)}
+            {allergens.list.map(allergen => <li key={allergen}>{ALLERGEN_LABEL[allergen]}</li>)}
           </ul>
-        ) : null}
-        <p className="dish__note">
-          {content.allergens?.length
-            ? 'Made in a kitchen that also handles other allergens. '
-            : 'We haven’t listed allergens for this dish yet. '}
-          Please tell your server about any allergy before ordering.
-        </p>
-      </section>
+        </section>
+      ) : null}
 
       <section className="dish__section" id="reviews">
         <div className="dish__h2row">
