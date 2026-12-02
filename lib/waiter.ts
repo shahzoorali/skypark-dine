@@ -1,6 +1,7 @@
 import type { Menu, MenuItem } from '@/lib/menu';
 import { slugify } from '@/lib/photos';
 import { dishContent, type Allergen } from '@/content/dishes';
+import { typicalIngredients } from '@/content/ingredients';
 import { ALLERGEN_LABEL, dishAllergens } from '@/lib/allergens';
 
 /**
@@ -47,7 +48,11 @@ export function menuForPrompt(menu: Menu): string {
         item.diet === 'unknown' ? null : item.diet === 'nonveg' ? 'non-veg' : item.diet,
         item.inStock ? null : 'SOLD OUT',
         content?.description ?? item.description ?? null,
-        content?.ingredients?.length ? `ingredients: ${content.ingredients.join(', ')}` : null,
+        content?.ingredients?.length
+          ? `ingredients: ${content.ingredients.join(', ')}`
+          : typicalIngredients[slugify(item.name)]?.length
+            ? `typical ingredients (unconfirmed): ${typicalIngredients[slugify(item.name)].join(', ')}`
+            : null,
         allergenNote(item, category.name, content?.allergens),
         content?.spice !== undefined ? `spice ${content.spice}/3` : null,
       ];

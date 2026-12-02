@@ -49,7 +49,6 @@ export const dishContent: Record<string, DishContent> = {
   'peri-peri-chicken-wings': {
     description:
       'Wings marinated overnight in our house peri-peri, chargrilled and finished with a squeeze of lime.',
-    ingredients: ['Chicken wings', 'Peri-peri chilli', 'Garlic', 'Lemon', 'Smoked paprika', 'Oregano'],
     spice: 2,
     portion: 'Good to share between 2',
     prepMinutes: 15,

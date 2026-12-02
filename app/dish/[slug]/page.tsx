@@ -6,6 +6,7 @@ import { itemPhoto, slugify } from '@/lib/photos';
 import { itemModel } from '@/lib/models';
 import { reviews, summarize } from '@/lib/reviews';
 import type { GalleryMedia } from '@/content/dishes';
+import { typicalIngredients } from '@/content/ingredients';
 import { ALLERGEN_LABEL, dishAllergens } from '@/lib/allergens';
 import { ALLERGEN_ICON, FoodIcon, categoryIcon, ingredientIcon } from '@/components/FoodIcons';
 import { ArView } from '@/components/ArView';
@@ -60,6 +61,8 @@ export default async function DishPage({ params, searchParams }: Props) {
   ]);
   const rating = summarize(approved);
   const description = content.description ?? item.description;
+  const ingredients = content.ingredients ?? typicalIngredients[slug];
+  const ingredientsConfirmed = Boolean(content.ingredients);
   const allergens = dishAllergens(item, category.name, content.allergens);
   const menuHref = withTable(`/menu/${slugify(category.name)}`, table);
 
@@ -120,11 +123,11 @@ export default async function DishPage({ params, searchParams }: Props) {
         {model ? <ArView src={model} dishName={item.name} variant="wide" /> : null}
       </section>
 
-      {content.ingredients?.length ? (
+      {ingredients?.length ? (
         <section className="dish__section">
-          <h2 className="dish__h2">What’s in it</h2>
+          <h2 className="dish__h2">{ingredientsConfirmed ? 'What’s in it' : 'Typical ingredients'}</h2>
           <ul className="tags tags--allergen">
-            {content.ingredients.map(ingredient => <li key={ingredient}><FoodIcon name={ingredientIcon(ingredient)} size={28} />{ingredient}</li>)}
+            {ingredients.map(ingredient => <li key={ingredient}><FoodIcon name={ingredientIcon(ingredient)} size={28} />{ingredient}</li>)}
           </ul>
         </section>
       ) : null}
