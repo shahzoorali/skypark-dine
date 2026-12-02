@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { FoodIcon } from '@/components/FoodIcons';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 
 type Turn = { role: 'user' | 'assistant'; text: string };
@@ -121,7 +122,7 @@ export function AiWaiter({
     <>
       <div className="waiter">
         <button className="waiter__btn waiter__btn--ai" type="button" onClick={openChat}>
-          <SparkIcon />
+          <FoodIcon name="bell" size={30} className="waiter__icon" />
           Ask our AI waiter what to order
         </button>
       </div>

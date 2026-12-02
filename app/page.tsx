@@ -7,6 +7,7 @@ import { LoyaltyTeaser } from '@/components/Loyalty';
 import { heroPhoto } from '@/lib/photos';
 import { waiterDishes } from '@/lib/waiter';
 import { categoryTiles, withQuery } from '@/lib/categories';
+import { FoodIcon, categoryIcon } from '@/components/FoodIcons';
 
 // The menu changes when the kitchen changes it; the adapter holds the cache.
 export const dynamic = 'force-dynamic';
@@ -42,9 +43,7 @@ export default async function HomePage({
         {table ? <input type="hidden" name="table" value={table} /> : null}
         <label className="search">
           <span className="sr-only">Search the menu</span>
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-            <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
-          </svg>
+          <FoodIcon name="search" size={22} />
           <input type="search" name="q" placeholder="Search dishes" enterKeyHint="search" />
         </label>
       </form>
@@ -66,12 +65,7 @@ export default async function HomePage({
                 className={`tile${tile.available ? '' : ' tile--out'}`}
               >
                 <span className="tile__media">
-                  {tile.photo ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={tile.photo} alt="" loading="lazy" />
-                  ) : (
-                    <span className="card__placeholder" aria-hidden="true">{tile.name.charAt(0)}</span>
-                  )}
+                  <FoodIcon name={categoryIcon(tile.name)} size={52} className="tile__icon" />
                 </span>
                 <span className="tile__name">{tile.name}</span>
                 <span className="tile__meta">

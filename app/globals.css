@@ -1278,3 +1278,25 @@ a.card:active { transform: scale(0.985); }
 
 .card__img { position: relative; z-index: 1; }
 
+
+/* Duotone icons */
+.tile__media { display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #fff3d6 0%, #ffe2b8 70%); }
+.tiles li:nth-child(3n+2) .tile__media { background: radial-gradient(circle at 50% 40%, #ffe9dc, #ffc9a8 75%); }
+.tiles li:nth-child(3n) .tile__media { background: radial-gradient(circle at 50% 40%, #fff8e6, #ffe7a3 75%); }
+.tile__icon { transition: transform .25s cubic-bezier(.3,1.6,.5,1); filter: drop-shadow(0 3px 0 rgba(43,29,20,.15)); }
+.tile:hover .tile__icon, .tile:active .tile__icon { transform: rotate(-6deg) scale(1.08); }
+.tags--allergen li { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border: none; background: #fff3d6; color: #2b1d14; font-weight: 600; }
+.tags--allergen svg { background: #fff; border-radius: 50%; padding: 2px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; }
+.pill svg { flex-shrink: 0; margin-left: -6px; }
+.card__placeholder { background: radial-gradient(circle at 50% 40%, #fff3d6, #ffe2b8 75%); }
+.waiter__icon { background: #fff6e5; border-radius: 50%; padding: 2px; margin: -6px 0; }
+
+/* Home: round icon buttons, 3 across on phones, 4 on wider screens */
+.tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4) var(--space-2); }
+@media (min-width: 480px) { .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.tile { justify-items: center; text-align: center; }
+.tile__media { width: 84px; height: 84px; aspect-ratio: 1; border-radius: 50%; margin-bottom: 8px; box-shadow: 0 4px 0 rgba(0,0,0,.25); }
+.tile__icon { width: 52px; height: 52px; }
+.tile__name { font-size: 13px; }
+.tile__meta { font-size: 11px; }

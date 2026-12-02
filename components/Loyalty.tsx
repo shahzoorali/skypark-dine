@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { FoodIcon } from '@/components/FoodIcons';
 import { useCallback, useEffect, useState } from 'react';
 
 interface CardView {
@@ -38,7 +39,7 @@ export function LoyaltyTeaser() {
   const ready = (card.rewardsAvailable ?? 0) > 0;
   return (
     <Link href="/loyalty" className="loyalty-teaser">
-      <span className="loyalty-teaser__icon" aria-hidden="true"><Cup filled /></span>
+      <span className="loyalty-teaser__icon" aria-hidden="true"><FoodIcon name="hotDrink" size={34} /></span>
       <span className="loyalty-teaser__text">
         <strong>
           {!card.member
@@ -118,7 +119,7 @@ export function LoyaltyCard() {
         <ol className="lcard__stamps" aria-label={`${stamps} of ${total} stamps collected`}>
           {Array.from({ length: total }, (_, i) => (
             <li key={i} className={i < stamps || ready ? 'is-on' : ''}>
-              {i === total - 1 ? <Gift /> : <Cup filled={i < stamps || ready} />}
+              {i === total - 1 ? <FoodIcon name="gift" size={30} /> : i < stamps || ready ? <FoodIcon name="hotDrink" size={30} /> : <Cup />}
             </li>
           ))}
         </ol>

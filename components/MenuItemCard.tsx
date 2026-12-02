@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { Menu, MenuItem } from '@/lib/menu';
 import { itemPhoto, slugify } from '@/lib/photos';
 import { itemModel } from '@/lib/models';
+import { FoodIcon, categoryIcon } from '@/components/FoodIcons';
 
 const DIET_LABEL: Record<MenuItem['diet'], string> = {
   veg: 'Vegetarian',
@@ -19,11 +20,13 @@ export function MenuItemCard({
   source,
   arDemo,
   tableNo,
+  section = '',
 }: {
   item: MenuItem;
   source: Menu['source'];
   arDemo: boolean;
   tableNo?: string;
+  section?: string;
 }) {
   const photo = itemPhoto(item, source);
   // The 3D viewer itself lives on the dish page (a button can't sit inside a
@@ -40,7 +43,7 @@ export function MenuItemCard({
       <div className="card__media">
         {/* Always underneath, so a broken PetPooja image link still shows something. */}
         <span className="card__placeholder" aria-hidden="true">
-          {item.name.trim().charAt(0)}
+          <FoodIcon name={categoryIcon(section)} size={56} />
         </span>
         {photo ? (
           // Local shots are same-origin; PetPooja's fallback is a remote CDN

@@ -7,6 +7,7 @@ import { itemModel } from '@/lib/models';
 import { reviews, summarize } from '@/lib/reviews';
 import type { GalleryMedia } from '@/content/dishes';
 import { ALLERGEN_LABEL, dishAllergens } from '@/lib/allergens';
+import { ALLERGEN_ICON, FoodIcon, categoryIcon, ingredientIcon } from '@/components/FoodIcons';
 import { ArView } from '@/components/ArView';
 import { DishGallery } from '@/components/DishGallery';
 import { ReviewForm } from '@/components/ReviewForm';
@@ -74,7 +75,7 @@ export default async function DishPage({ params, searchParams }: Props) {
         <span className="dish__crumb">{category.name}</span>
       </header>
 
-      <DishGallery media={media} dishName={item.name} />
+      <DishGallery media={media} dishName={item.name} section={category.name} />
 
       <section className="dish__intro">
         <div className="dish__titlerow">
@@ -122,8 +123,8 @@ export default async function DishPage({ params, searchParams }: Props) {
       {content.ingredients?.length ? (
         <section className="dish__section">
           <h2 className="dish__h2">What’s in it</h2>
-          <ul className="tags">
-            {content.ingredients.map(ingredient => <li key={ingredient}>{ingredient}</li>)}
+          <ul className="tags tags--allergen">
+            {content.ingredients.map(ingredient => <li key={ingredient}><FoodIcon name={ingredientIcon(ingredient)} size={28} />{ingredient}</li>)}
           </ul>
         </section>
       ) : null}
@@ -131,8 +132,8 @@ export default async function DishPage({ params, searchParams }: Props) {
       {allergens.list.length ? (
         <section className="dish__section">
           <h2 className="dish__h2">{allergens.confirmed ? 'Allergens' : 'Typical allergens'}</h2>
-          <ul className="tags tags--warn">
-            {allergens.list.map(allergen => <li key={allergen}>{ALLERGEN_LABEL[allergen]}</li>)}
+          <ul className="tags tags--allergen">
+            {allergens.list.map(allergen => <li key={allergen}><FoodIcon name={ALLERGEN_ICON[allergen]} size={28} />{ALLERGEN_LABEL[allergen]}</li>)}
           </ul>
         </section>
       ) : null}
@@ -190,7 +191,7 @@ export default async function DishPage({ params, searchParams }: Props) {
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={otherPhoto} alt="" loading="lazy" />
                       ) : (
-                        <span className="card__placeholder">{other.name.charAt(0)}</span>
+                        <span className="card__placeholder"><FoodIcon name={categoryIcon(category.name)} size={44} /></span>
                       )}
                     </span>
                     <span className="related__name">{other.name}</span>

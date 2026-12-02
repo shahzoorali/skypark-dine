@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Menu, MenuCategory } from '@/lib/menu';
 import { CategoryNav } from './CategoryNav';
 import { MenuItemCard } from './MenuItemCard';
+import { FoodIcon } from '@/components/FoodIcons';
 import { useLiveStock } from './useLiveStock';
 
 export function MenuSections({
@@ -81,10 +82,7 @@ export function MenuSections({
       <div className="filters">
         <label className="search">
           <span className="sr-only">Search the menu</span>
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-            <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
-          </svg>
+          <FoodIcon name="search" size={22} />
           <input
             type="search"
             placeholder="Search dishes"
@@ -148,7 +146,7 @@ export function MenuSections({
 
           <div className="grid">
             {category.items.map(item => (
-              <MenuItemCard key={item.id} item={item} source={source} arDemo={arDemo} tableNo={tableNo} />
+              <MenuItemCard key={item.id} item={item} source={source} arDemo={arDemo} tableNo={tableNo} section={category.name} />
             ))}
           </div>
         </section>

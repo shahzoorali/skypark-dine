@@ -40,8 +40,8 @@ function normalizeItem(raw: PetpoojaItem): MenuItem {
 
   return {
     id: raw.itemid,
-    name: cleanName(raw.itemname),
-    description: raw.itemdescription?.trim() || undefined,
+    name: tidyName(raw.itemname),
+    description: DESC_OVERRIDES[tidyName(raw.itemname)] ?? tidyDescription(raw.itemdescription),
     price,
     fromPrice: hasVariations && variationPrices.length > 1,
     diet: toDiet(raw.item_attributeid),
@@ -77,7 +77,7 @@ export function normalizeMenu(
     .filter(c => c.active !== '0')
     .map(c => ({
       id: c.categoryid,
-      name: cleanName(c.categoryname),
+      name: tidyName(c.categoryname),
       rank: num(c.categoryrank, 9999),
       timings: c.categorytimings || undefined,
       items: (itemsByCategory.get(c.categoryid) ?? []).sort(
@@ -94,8 +94,120 @@ export function normalizeMenu(
 
   return {
     restaurantName: details?.restaurantname?.trim() || 'SKYPARK CAFE',
-    categories,
+    categories: dropRepeats(categories),
     fetchedAt: new Date().toISOString(),
     source,
   };
+}
+
+/**
+ * Spelling, capitalisation and punctuation fixes for names as typed into
+ * PetPooja. Applied on display so guests see clean names even before the
+ * POS is corrected. Keep the owner's list in step with these.
+ */
+const NAME_FIXES: [RegExp, string][] = [
+  [/\bMozz?ar+ell?a\b|\bMozzrella\b/gi, 'Mozzarella'],
+  [/\bCeaser\b/gi, 'Caesar'],
+  [/\bArr?abb?iata\b/gi, 'Arrabbiata'],
+  [/\bCloeslaw\b/gi, 'Coleslaw'],
+  [/\bJalepeno\b/gi, 'Jalapeno'],
+  [/\bCappuccion\b/gi, 'Cappuccino'],
+  [/\bChilly\b/gi, 'Chilli'],
+  [/\bManchuria\b/gi, 'Manchurian'],
+  [/\bZeera\b/gi, 'Jeera'],
+  [/\bThumbs Up\b/gi, 'Thums Up'],
+  [/\bredbull\b/gi, 'Red Bull'],
+  [/\bBlue Angle\b/gi, 'Blue Angel'],
+  [/\bDevils\b/g, "Devil's"],
+  [/\bBbq\b/gi, 'BBQ'],
+  [/\bOg\b/g, 'OG'],
+  [/\bMaincourse\b/gi, 'Main Course'],
+  [/\bNon\s*-\s*Veg\b/gi, 'Non-Veg'],
+  [/\bNon Veg\b/gi, 'Non-Veg'],
+  [/\bAglio E Olio\b/gi, 'Aglio e Olio'],
+  [/\bMac N Cheese\b/gi, 'Mac n Cheese'],
+  [/\bwith\b/gi, 'with'],
+  [/(\d+)\s*ml\b/gi, '$1 ml'],
+  [/\(\s+/g, '('],
+  [/\s+\)/g, ')'],
+  [/\s+n$/, ''],            // stray "n" left at the end ("Crispy Fried Baby Corn n")
+  [/[.,\s]+$/, ''],          // trailing full stops
+];
+
+const KEEP_UPPER = new Set(['BBQ', 'OG', 'ml', 'n', 'e', 'with', "Devil's"]);
+
+function titleCase(name: string): string {
+  return name.replace(/[A-Za-z][A-Za-z']*/g, word =>
+    KEEP_UPPER.has(word) || word === word.toUpperCase() ? word : word[0].toUpperCase() + word.slice(1),
+  );
+}
+
+export function tidyName(name: string): string {
+  let out = titleCase(cleanName(name));
+  for (const [re, to] of NAME_FIXES) out = out.replace(re, to);
+  return out.replace(/\s{2,}/g, ' ').trim();
+}
+
+const DESC_FIXES: [RegExp, string][] = [
+  [/\bmoz+[ae]r+ell?a\b/gi, 'mozzarella'],
+  [/\bonoins\b/gi, 'onions'],
+  [/\bonion rigs\b/gi, 'onion rings'],
+  [/\bcloeslaw\b/gi, 'coleslaw'],
+  [/\bceasar\b/gi, 'Caesar'],
+  [/\bbarbque\b/gi, 'barbecue'],
+  [/\bpanner\b/gi, 'paneer'],
+  [/\bcreame\b/gi, 'cream'],
+  [/\bsautee?d?\b(?= veggies| vegetables| with)/gi, 'sautéed'],
+  [/\bsauted\b/gi, 'sautéed'],
+  [/\bsauteed\b/gi, 'sautéed'],
+  [/\blimedressing\b/gi, 'lime dressing,'],
+  [/\bice berg\b/gi, 'iceberg'],
+  [/\bGrill chicken\b/gi, 'grilled chicken'],
+  // UK spellings.
+  [/\bflavor/gi, 'flavour'], [/\bcolor\b/gi, 'colour'], [/\bsavory\b/gi, 'savoury'],
+  [/\bcaramelized\b/gi, 'caramelised'], [/\btantalizing\b/gi, 'tantalising'], [/\bappetizer\b/gi, 'appetiser'],
+  [/\bbarbeque\b/gi, 'barbecue'], [/\bcilantro\b/gi, 'coriander'],
+  [/\s+([,.:])/g, '$1'],           // no space before punctuation
+  [/([,:])(?=\S)/g, '$1 '],         // one space after a comma or colon
+  [/\s{2,}/g, ' '],
+];
+
+export function tidyDescription(text?: string): string | undefined {
+  if (!text?.trim()) return undefined;
+  let out = text.trim();
+  for (const [re, to] of DESC_FIXES) out = out.replace(re, to);
+  out = out.trim().replace(/^[a-z]/, ch => ch.toUpperCase());
+  if (!/[.!?]$/.test(out)) out += '.';
+  return out;
+}
+/** Descriptions rewritten because PetPooja's text does not match the dish. */
+const DESC_OVERRIDES: Record<string, string> = {
+  'Paneer Coleslaw Sandwich': 'Grilled paneer and creamy coleslaw with cucumber, tomato, lettuce, cheese & cocktail mayo.',
+  'Crunchy Cottage Cheese Burger': 'Golden-fried cottage cheese patty with crisp lettuce, fresh tomatoes and sweet caramelised onions, topped with creamy cocktail sauce and a melted slice of cheddar. Simple, satisfying and delicious.',
+  'The OG Veg Burger': 'Crispy fried mixed veg patty stacked with fresh iceberg, caramelised onions and tangy gherkins, brought together with our signature cocktail sauce and a layer of melted cheddar.',
+  'Chicken Stroganoff': 'Chunks of chicken in a sour cream & sherry sauce, served with buttered rice, sautéed veggies, garlic bread & potato of the day.',
+};
+
+/** Items hidden from guests: retired on the menu but still in PetPooja. */
+const HIDDEN = new Set(['Big Red Bull 355 ml']);
+
+/**
+ * Drops hidden items and repeats of the same dish (same words in any order,
+ * e.g. "Veg Burnt Garlic Fried Rice" / "Burnt Garlic Veg Fried Rice"); the
+ * first one in menu order is kept. Empty sections are dropped after.
+ */
+function dropRepeats(categories: MenuCategory[]): MenuCategory[] {
+  const seen = new Set<string>();
+  return categories
+    .map(category => ({
+      ...category,
+      items: category.items.filter(item => {
+        if (HIDDEN.has(item.name)) return false;
+        const key = item.name.toLowerCase().split(/\s+/).sort().join(' ');
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      }),
+    }))
+    .filter(category => category.items.length > 0);
 }

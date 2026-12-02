@@ -64,7 +64,7 @@ const OVERRIDES: Record<string, { add?: Allergen[]; remove?: Allergen[] }> = {
   // Laccha paratha is layered with ghee.
   'laccha-paratha': { add: ['dairy'] },
   // Zeera rice: tempered in ghee.
-  'zeera-rice': { add: ['dairy'] },
+  'jeera-rice': { add: ['dairy'] },
   'mixed-veg-pulao': { add: ['dairy', 'nuts'] },
   'chicken-pulao': { add: ['dairy', 'nuts'] },
   // Roast chicken: butter baste.
@@ -73,8 +73,8 @@ const OVERRIDES: Record<string, { add?: Allergen[]; remove?: Allergen[] }> = {
   'lamb-chops': { add: ['dairy', 'mustard'] },
   'grilled-fish': { add: ['dairy'] },
   // Caesar salads have croutons (gluten) — the rule already covers dressing.
-  'veg-ceaser-salad': { add: ['gluten', 'dairy'], remove: ['fish'] },
-  'chicken-ceaser-salad': { add: ['gluten', 'dairy'] },
+  'veg-caesar-salad': { add: ['gluten', 'dairy'], remove: ['fish'] },
+  'chicken-caesar-salad': { add: ['gluten', 'dairy'] },
   'shanghai-chicken-salad': { add: ['soy', 'sesame'] },
   'cajun-fried-chicken-salad': { add: ['gluten', 'mustard'] },
   'bbq-chicken-salad': { add: ['mustard'] },

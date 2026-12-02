@@ -2,6 +2,7 @@
 
 import { useRef, useEffect } from 'react';
 import type { MenuCategory } from '@/lib/menu';
+import { FoodIcon, categoryIcon } from '@/components/FoodIcons';
 
 interface Props {
   categories: MenuCategory[];
@@ -33,6 +34,7 @@ export function CategoryNav({ categories, activeId, onSelect }: Props) {
             aria-current={category.id === activeId}
             onClick={() => onSelect(category.id)}
           >
+            <FoodIcon name={categoryIcon(category.name)} size={22} />
             {category.name}
           </button>
         ))}

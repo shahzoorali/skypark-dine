@@ -1,5 +1,6 @@
 'use client';
 
+import { FoodIcon, categoryIcon } from '@/components/FoodIcons';
 import { useRef, useState } from 'react';
 import type { GalleryMedia } from '@/content/dishes';
 
@@ -7,14 +8,14 @@ import type { GalleryMedia } from '@/content/dishes';
  * Swipeable photo/video strip. Native scroll-snap does the swiping (no JS
  * gesture code); the dots follow the scroll and can be tapped to jump.
  */
-export function DishGallery({ media, dishName }: { media: GalleryMedia[]; dishName: string }) {
+export function DishGallery({ media, dishName, section = '' }: { media: GalleryMedia[]; dishName: string; section?: string }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
 
   if (media.length === 0) {
     return (
       <div className="dish-gallery dish-gallery--empty" aria-hidden="true">
-        <span className="card__placeholder">{dishName.trim().charAt(0)}</span>
+        <span className="card__placeholder"><FoodIcon name={categoryIcon(section)} size={120} /></span>
       </div>
     );
   }
