@@ -13,7 +13,16 @@ type ModelViewerElement = HTMLElement & {
  * iPhone uses AR Quick Look (model-viewer builds the USDZ on the fly), and
  * anything else gets a 3D model the guest can spin.
  */
-export function ArView({ src, dishName }: { src: string; dishName: string }) {
+export function ArView({
+  src,
+  dishName,
+  variant = 'badge',
+}: {
+  src: string;
+  dishName: string;
+  /** `badge` sits on a photo; `wide` is a full-width button on the dish page. */
+  variant?: 'badge' | 'wide';
+}) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const viewerRef = useRef<ModelViewerElement>(null);
   const [loading, setLoading] = useState(false);
@@ -49,13 +58,13 @@ export function ArView({ src, dishName }: { src: string; dishName: string }) {
     <>
       <button
         type="button"
-        className="ar-btn"
+        className={variant === 'wide' ? 'ar-btn ar-btn--wide' : 'ar-btn'}
         onClick={show}
         disabled={loading}
         aria-label={`See ${dishName} in 3D and on your table`}
       >
         <CubeIcon />
-        {loading ? 'Loading…' : 'View in 3D'}
+        {loading ? 'Loading…' : variant === 'wide' ? 'View in 3D · place it on your table' : 'View in 3D'}
       </button>
 
       {open ? (

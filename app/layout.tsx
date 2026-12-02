@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import { GuestProvider } from '@/components/Guest';
 
 export const metadata: Metadata = {
   title: 'SKYPARK CAFE — Menu',
@@ -16,7 +17,9 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <GuestProvider>{children}</GuestProvider>
+      </body>
     </html>
   );
 }

@@ -38,7 +38,10 @@ interface CacheEntry {
 
 let cache: CacheEntry | null = null;
 
-const TTL_MS = Number(process.env.MENU_CACHE_TTL_MS ?? 5 * 60 * 1000);
+// One PetPooja call a minute at most, shared by every guest: short enough
+// that an item the owner switches off shows as sold out within ~2 minutes
+// (this TTL + the pages' 60 s stock poll).
+const TTL_MS = Number(process.env.MENU_CACHE_TTL_MS ?? 60 * 1000);
 
 export async function getMenu(
   options: { tableNo?: string; force?: boolean } = {},

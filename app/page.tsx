@@ -1,42 +1,96 @@
+import Link from 'next/link';
 import { getMenu } from '@/lib/petpooja';
 import { MenuHeader } from '@/components/MenuHeader';
-import { Hero } from '@/components/Hero';
-import { MenuSections } from '@/components/MenuSections';
-import { flags } from '@/config/flags';
+import { AiWaiter } from '@/components/AiWaiter';
+import { ConsentNotice, ForYou, PrivacyControl } from '@/components/Guest';
+import { LoyaltyTeaser } from '@/components/Loyalty';
 import { heroPhoto } from '@/lib/photos';
+import { waiterDishes } from '@/lib/waiter';
+import { categoryTiles, withQuery } from '@/lib/categories';
 
 // The menu changes when the kitchen changes it; the adapter holds the cache.
 export const dynamic = 'force-dynamic';
 
-export default async function MenuPage({
+/**
+ * Home: a short welcome, then straight into the menu by section. The full
+ * scrolling menu lives at /menu for guests who want to browse everything.
+ */
+export default async function HomePage({
   searchParams,
 }: {
   searchParams: Promise<{ table?: string; ar?: string }>;
 }) {
   const { table, ar } = await searchParams;
   const menu = await getMenu({ tableNo: table });
+  const tiles = categoryTiles(menu);
+  const keep = { table, ar };
 
   return (
-    <main className="app">
+    <main className="app home">
       <MenuHeader tableNo={table} />
-      <Hero restaurantName={menu.restaurantName} imageUrl={heroPhoto} />
-      <MenuSections
-        categories={menu.categories}
-        source={menu.source}
-        arDemo={ar === 'demo'}
-      />
 
-      {!flags.ordering ? (
-        <div className="waiter">
-          <button className="waiter__btn" type="button">
-            Call a waiter
-          </button>
+      <section className="home__hero">
+        <div
+          className="home__hero-media"
+          style={heroPhoto ? { backgroundImage: `url(${heroPhoto})` } : undefined}
+        />
+        <p className="home__eyebrow">Banjara Hills · Hyderabad</p>
+        <h1 className="home__title">What are you in the mood for?</h1>
+      </section>
+
+      <form action="/menu" className="home__search">
+        {table ? <input type="hidden" name="table" value={table} /> : null}
+        <label className="search">
+          <span className="sr-only">Search the menu</span>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+            <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
+          </svg>
+          <input type="search" name="q" placeholder="Search dishes" enterKeyHint="search" />
+        </label>
+      </form>
+
+      <ConsentNotice />
+      <ForYou table={table} />
+      <LoyaltyTeaser />
+
+      <section className="home__section" aria-labelledby="sections-title">
+        <div className="home__section-head">
+          <h2 id="sections-title" className="home__h2">Menu</h2>
+          <Link href={withQuery('/menu', keep)} className="home__all">See full menu</Link>
         </div>
-      ) : null}
+        <ul className="tiles">
+          {tiles.map(tile => (
+            <li key={tile.slug}>
+              <Link
+                href={withQuery(`/menu/${tile.slug}`, keep)}
+                className={`tile${tile.available ? '' : ' tile--out'}`}
+              >
+                <span className="tile__media">
+                  {tile.photo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={tile.photo} alt="" loading="lazy" />
+                  ) : (
+                    <span className="card__placeholder" aria-hidden="true">{tile.name.charAt(0)}</span>
+                  )}
+                </span>
+                <span className="tile__name">{tile.name}</span>
+                <span className="tile__meta">
+                  {tile.available ? `${tile.available} dishes` : 'Sold out today'}
+                  {tile.timings ? ` · ${tile.timings}` : ''}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <AiWaiter dishes={waiterDishes(menu)} table={table} />
 
       <p className="footnote">
         Prices in ₹ and exclusive of taxes. Ask our staff about allergens.
         {menu.source === 'mock' ? ' · Sample data — not live' : null}
+        <br />
+        <PrivacyControl />
       </p>
     </main>
   );

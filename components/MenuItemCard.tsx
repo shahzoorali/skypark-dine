@@ -1,7 +1,7 @@
+import Link from 'next/link';
 import type { Menu, MenuItem } from '@/lib/menu';
-import { itemPhoto } from '@/lib/photos';
+import { itemPhoto, slugify } from '@/lib/photos';
 import { itemModel } from '@/lib/models';
-import { ArView } from './ArView';
 
 const DIET_LABEL: Record<MenuItem['diet'], string> = {
   veg: 'Vegetarian',
@@ -18,29 +18,44 @@ export function MenuItemCard({
   item,
   source,
   arDemo,
+  tableNo,
 }: {
   item: MenuItem;
   source: Menu['source'];
   arDemo: boolean;
+  tableNo?: string;
 }) {
   const photo = itemPhoto(item, source);
-  const model = item.inStock ? itemModel(item, arDemo) : undefined;
+  // The 3D viewer itself lives on the dish page (a button can't sit inside a
+  // link); the card just signals that one is there.
+  const has3d = item.inStock && Boolean(itemModel(item, arDemo));
+
+  const query = new URLSearchParams();
+  if (tableNo) query.set('table', tableNo);
+  if (arDemo) query.set('ar', 'demo');
+  const href = `/dish/${slugify(item.name)}${query.size ? `?${query}` : ''}`;
 
   return (
-    <article className={`card${item.inStock ? '' : ' card--out'}`}>
+    <Link href={href} className={`card${item.inStock ? '' : ' card--out'}`}>
       <div className="card__media">
+        {/* Always underneath, so a broken PetPooja image link still shows something. */}
+        <span className="card__placeholder" aria-hidden="true">
+          {item.name.trim().charAt(0)}
+        </span>
         {photo ? (
           // Local shots are same-origin; PetPooja's fallback is a remote CDN
           // whose host we cannot confirm until a live payload shows it, so
           // next/image is not usable here yet.
           // eslint-disable-next-line @next/next/no-img-element
-          <img className="card__img" src={photo} alt="" loading="lazy" />
-        ) : (
-          <span className="card__placeholder" aria-hidden="true">
-            {item.name.trim().charAt(0)}
-          </span>
-        )}
-        {model ? <ArView src={model} dishName={item.name} /> : null}
+          <img
+            className="card__img"
+            src={photo}
+            alt=""
+            loading="lazy"
+            onError={event => { event.currentTarget.style.display = 'none'; }}
+          />
+        ) : null}
+        {has3d ? <span className="card__3d">3D</span> : null}
       </div>
 
       <div className="card__body">
@@ -64,6 +79,6 @@ export function MenuItemCard({
           {!item.inStock ? <span className="badge">Sold out</span> : null}
         </div>
       </div>
-    </article>
+    </Link>
   );
 }

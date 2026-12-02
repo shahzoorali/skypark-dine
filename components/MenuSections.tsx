@@ -4,19 +4,29 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Menu, MenuCategory } from '@/lib/menu';
 import { CategoryNav } from './CategoryNav';
 import { MenuItemCard } from './MenuItemCard';
+import { useLiveStock } from './useLiveStock';
 
 export function MenuSections({
   categories,
   source,
   arDemo,
+  tableNo,
+  initialQuery,
+  hideNav = false,
 }: {
   categories: MenuCategory[];
   source: Menu['source'];
   arDemo: boolean;
+  tableNo?: string;
+  initialQuery?: string;
+  /** Category pages bring their own section links. */
+  hideNav?: boolean;
 }) {
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery ?? '');
   const [vegOnly, setVegOnly] = useState(false);
   const sectionRefs = useRef(new Map<string, HTMLElement>());
+
+  const live = useLiveStock(tableNo);
 
   const q = query.trim().toLowerCase();
   const visibleCategories = useMemo(
@@ -24,7 +34,11 @@ export function MenuSections({
       categories
         .map(category => ({
           ...category,
-          items: category.items.filter(
+          items: category.items
+            .map(item =>
+              live && item.inStock && !live.has(item.id) ? { ...item, inStock: false } : item,
+            )
+            .filter(
             item =>
               (!vegOnly || item.diet === 'veg') &&
               (!q ||
@@ -33,7 +47,7 @@ export function MenuSections({
           ),
         }))
         .filter(category => category.items.length > 0),
-    [categories, q, vegOnly],
+    [categories, q, vegOnly, live],
   );
 
   const [activeId, setActiveId] = useState(categories[0]?.id ?? '');
@@ -90,15 +104,17 @@ export function MenuSections({
         </button>
       </div>
 
-      <CategoryNav
-        categories={visibleCategories}
-        activeId={
-          visibleCategories.some(category => category.id === activeId)
-            ? activeId
-            : visibleCategories[0]?.id ?? ''
-        }
-        onSelect={scrollTo}
-      />
+      {hideNav ? null : (
+        <CategoryNav
+          categories={visibleCategories}
+          activeId={
+            visibleCategories.some(category => category.id === activeId)
+              ? activeId
+              : visibleCategories[0]?.id ?? ''
+          }
+          onSelect={scrollTo}
+        />
+      )}
 
       {filtering && visibleCategories.length === 0 ? (
         <div className="empty">
@@ -132,7 +148,7 @@ export function MenuSections({
 
           <div className="grid">
             {category.items.map(item => (
-              <MenuItemCard key={item.id} item={item} source={source} arDemo={arDemo} />
+              <MenuItemCard key={item.id} item={item} source={source} arDemo={arDemo} tableNo={tableNo} />
             ))}
           </div>
         </section>
