@@ -26,6 +26,23 @@ export const fileStore: ReviewStore = {
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   },
 
+  async listAll() {
+    return (await readAll()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  },
+
+  setStatus(id, status) {
+    const write = queue.then(async () => {
+      const all = await readAll();
+      const review = all.find(r => r.id === id);
+      if (!review) return false;
+      review.status = status;
+      await fs.writeFile(FILE, JSON.stringify(all, null, 2));
+      return true;
+    });
+    queue = write.catch(() => undefined);
+    return write;
+  },
+
   add(input: NewReview) {
     const review: Review = {
       ...input,

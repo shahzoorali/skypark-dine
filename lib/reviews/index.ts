@@ -29,6 +29,9 @@ export type NewReview = Pick<Review, 'dishSlug' | 'rating' | 'name' | 'text'>;
 export interface ReviewStore {
   listApproved(dishSlug: string): Promise<Review[]>;
   add(review: NewReview): Promise<Review>;
+  /** Owner dashboard: every review, newest first. */
+  listAll(): Promise<Review[]>;
+  setStatus(id: string, status: Review['status']): Promise<boolean>;
 }
 
 export const reviews: ReviewStore = fileStore;

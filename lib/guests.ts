@@ -61,6 +61,8 @@ export function memberCode(profile: GuestProfile): string {
 
 export interface GuestStore {
   get(id: string): Promise<GuestProfile | undefined>;
+  /** Owner dashboard: every profile. */
+  all(): Promise<GuestProfile[]>;
   save(profile: GuestProfile): Promise<void>;
   remove(id: string): Promise<void>;
 }
@@ -93,6 +95,9 @@ function write(mutate: (all: Record<string, GuestProfile>) => void) {
 export const guestStore: GuestStore = {
   async get(id) {
     return (await readAll())[id];
+  },
+  async all() {
+    return Object.values(await readAll());
   },
   save(profile) {
     return write(all => { all[profile.id] = profile; });
