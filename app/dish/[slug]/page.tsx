@@ -13,6 +13,7 @@ import { ArView } from '@/components/ArView';
 import { DishGallery } from '@/components/DishGallery';
 import { ReviewForm } from '@/components/ReviewForm';
 import { AiWaiter } from '@/components/AiWaiter';
+import { AddToCart } from '@/components/Ordering';
 import { FavouriteButton, TrackView } from '@/components/Guest';
 import { getMenu } from '@/lib/petpooja';
 import { waiterDishes } from '@/lib/waiter';
@@ -119,6 +120,8 @@ export default async function DishPage({ params, searchParams }: Props) {
             {content.prepMinutes ? <li>About {content.prepMinutes} min</li> : null}
           </ul>
         ) : null}
+
+        <AddToCart table={table} item={item} size="large" />
 
         {model ? <ArView src={model} dishName={item.name} variant="wide" /> : null}
       </section>

@@ -1,0 +1,386 @@
+import { randomUUID } from 'node:crypto';
+import { getMenu } from '@/lib/petpooja';
+import type { MenuItem } from '@/lib/menu';
+import { openSessionFor, withSessions } from './store';
+import * as petpooja from './petpooja';
+import { checkoutSignatureValid, createRazorpayOrder, razorpayConfigured, razorpayKeyId } from '@/lib/payments/razorpay';
+import type { Bill, Kot, KotItem, OrderingMode, SessionView, TableSession } from './types';
+
+export type { SessionView } from './types';
+
+/**
+ * ORDERING_MODE:
+ *  off  (default) — menu only; nothing can be ordered.
+ *  mock — the whole flow works but nothing reaches PetPooja: KOTs are
+ *         "accepted" after a few seconds and the bill is worked out here.
+ *  live — orders go to the PetPooja till.
+ */
+export function orderingMode(): OrderingMode {
+  const mode = process.env.ORDERING_MODE;
+  return mode === 'mock' || mode === 'live' ? mode : 'off';
+}
+
+export class OrderError extends Error {
+  constructor(message: string, readonly status = 400) {
+    super(message);
+  }
+}
+
+const MAX_LINES = 30;
+const MAX_QTY = 20;
+/** A table can send at most this many rounds in 10 minutes. */
+const MAX_KOTS_PER_10_MIN = 6;
+
+export function cleanTable(table: unknown): string | undefined {
+  if (typeof table !== 'string') return undefined;
+  const t = table.trim();
+  return /^[A-Za-z0-9 _-]{1,12}$/.test(t) ? t : undefined;
+}
+
+function publicView(session?: TableSession): SessionView['session'] {
+  if (!session) return undefined;
+  const { id: _id, petpoojaParentId: _p, ...rest } = session;
+  void _id; void _p;
+  return rest;
+}
+
+export async function viewFor(table?: string): Promise<SessionView> {
+  const mode = orderingMode();
+  if (mode === 'off' || !table) return { enabled: false, mode, table };
+  const pay = razorpayConfigured() ? 'razorpay' : mode === 'mock' ? 'simulate' : 'none';
+  return { enabled: true, mode, table, pay, session: publicView(await openSessionFor(table)) };
+}
+
+export interface CartLine { id: string; quantity: number; notes?: string }
+
+/** Checks the cart against the live menu: real items, in stock, today's price. */
+async function priceCart(table: string, lines: CartLine[]): Promise<KotItem[]> {
+  if (!Array.isArray(lines) || lines.length === 0) throw new OrderError('Your order is empty.');
+  if (lines.length > MAX_LINES) throw new OrderError('That is a lot of dishes — please order in two rounds.');
+
+  const menu = await getMenu({ tableNo: table, force: true });
+  const byId = new Map<string, MenuItem>();
+  for (const category of menu.categories) for (const item of category.items) byId.set(item.id, item);
+
+  const merged = new Map<string, KotItem>();
+  for (const line of lines) {
+    const item = byId.get(String(line?.id));
+    if (!item) throw new OrderError('One of the dishes is no longer on the menu. Please refresh.');
+    if (!item.inStock) throw new OrderError(`Sorry, ${item.name} has just sold out.`);
+    const quantity = Math.floor(Number(line.quantity));
+    if (!(quantity >= 1 && quantity <= MAX_QTY)) throw new OrderError(`Please choose 1–${MAX_QTY} of ${item.name}.`);
+    const notes = typeof line.notes === 'string' ? line.notes.trim().slice(0, 140) : '';
+    const key = `${item.id}|${notes}`;
+    const existing = merged.get(key);
+    if (existing) existing.quantity = Math.min(MAX_QTY, existing.quantity + quantity);
+    else merged.set(key, { id: item.id, name: item.name, quantity, price: item.price, notes: notes || undefined, diet: item.diet });
+  }
+  return [...merged.values()];
+}
+
+export async function placeOrder(input: {
+  table: string;
+  lines: CartLine[];
+  customer?: { name?: string; mobile?: string };
+  guests?: number;
+}): Promise<SessionView> {
+  const mode = orderingMode();
+  if (mode === 'off') throw new OrderError('Ordering from the table is not switched on yet.', 403);
+  const items = await priceCart(input.table, input.lines);
+  const name = input.customer?.name?.trim().slice(0, 40) || `Table ${input.table} guest`;
+  const mobile = /^[6-9]\d{9}$/.test(input.customer?.mobile ?? '') ? input.customer!.mobile! : '';
+
+  // Record the KOT first so a slow PetPooja reply cannot lose it.
+  const { session, kot } = await withSessions(sessions => {
+    let session = sessions.find(s => s.table === input.table && s.status !== 'closed');
+    if (session && session.status !== 'open') {
+      throw new OrderError('The bill for this table has been requested. Please ask our staff to add anything else.', 409);
+    }
+    if (!session) {
+      session = { id: `SP${Date.now()}`, table: input.table, openedAt: new Date().toISOString(), status: 'open', kots: [] };
+      sessions.push(session);
+    }
+    const recent = session.kots.filter(k => k.source === 'app' && Date.now() - Date.parse(k.createdAt) < 10 * 60 * 1000);
+    if (recent.length >= MAX_KOTS_PER_10_MIN) throw new OrderError('Lots of orders from this table just now — please ask our staff.', 429);
+    const kot: Kot = { id: randomUUID().replace(/-/g, '').slice(0, 16), createdAt: new Date().toISOString(), status: 'sending', source: 'app', items };
+    session.kots.push(kot);
+    return { session: { ...session }, kot };
+  });
+
+  let update: Partial<Kot>;
+  if (mode === 'mock') {
+    update = { status: 'sent', petpoojaOrderId: `MOCK${Date.now()}` };
+    setTimeout(() => void updateKot(kot.id, { status: 'accepted' }), 5000);
+  } else {
+    try {
+      const reply = await petpooja.saveOrder({ sessionId: session.id, table: input.table, kot, customer: { name, mobile }, guests: input.guests });
+      update = { status: reply.acceptanceMode === 'AUTO' ? 'accepted' : 'sent', petpoojaOrderId: reply.orderId };
+    } catch (error) {
+      await updateKot(kot.id, { status: 'failed', reason: (error as Error).message });
+      throw new OrderError('We could not reach the kitchen. Please try again or ask our staff.', 502);
+    }
+  }
+  await updateKot(kot.id, update);
+  return viewFor(input.table);
+}
+
+async function updateKot(kotId: string, update: Partial<Kot>, by: 'ours' | 'petpooja' = 'ours') {
+  return withSessions(sessions => {
+    for (const session of sessions) {
+      const kot = session.kots.find(k => (by === 'ours' ? k.id === kotId : k.petpoojaOrderId === kotId));
+      if (kot) {
+        Object.assign(kot, update);
+        return true;
+      }
+    }
+    return false;
+  });
+}
+
+export async function askForBill(table: string): Promise<SessionView> {
+  const mode = orderingMode();
+  if (mode === 'off') throw new OrderError('Ordering from the table is not switched on yet.', 403);
+  const session = await openSessionFor(table);
+  if (!session || !session.kots.some(k => k.status === 'accepted' || k.status === 'sent')) {
+    throw new OrderError('There is nothing on this table’s bill yet.', 404);
+  }
+  if (session.status !== 'open') return viewFor(table);
+
+  if (mode === 'live') {
+    try {
+      await petpooja.requestBill({ sessionId: session.id, table });
+    } catch {
+      throw new OrderError('We could not ask for the bill just now. Please ask our staff.', 502);
+    }
+  }
+  await withSessions(sessions => {
+    const s = sessions.find(x => x.id === session.id);
+    if (!s) return;
+    s.status = 'bill_requested';
+    if (mode === 'mock') s.bill = mockBill(s);
+    if (mode === 'mock') s.status = 'billed';
+  });
+  return viewFor(table);
+}
+
+/** Mock only: a bill as the POS would work it out, with 5% GST on food. */
+function mockBill(session: TableSession): Bill {
+  const lines = session.kots.filter(k => k.status === 'accepted' || k.status === 'sent').flatMap(k => k.items);
+  const itemTotal = lines.reduce((sum, l) => sum + l.price * l.quantity, 0);
+  const half = Math.round(itemTotal * 0.025 * 100) / 100;
+  return {
+    invoiceId: `MOCK-${session.kots.length}`,
+    itemTotal,
+    discountTotal: 0,
+    total: Math.round((itemTotal + half * 2) * 100) / 100,
+    charges: [],
+    taxes: [{ type: 'CGST', percent: 2.5, amount: half }, { type: 'SGST', percent: 2.5, amount: half }],
+    receivedAt: new Date().toISOString(),
+  };
+}
+
+/* ── Callbacks from the PetPooja till ── */
+
+type Body = Record<string, unknown>;
+const str = (v: unknown) => (v === undefined || v === null ? '' : String(v));
+const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+
+function itemsFrom(body: Body): KotItem[] {
+  const items = Array.isArray(body.items) ? (body.items as Body[]) : [];
+  return items.map(i => ({
+    id: str(i.id),
+    name: str(i.name),
+    quantity: num(i.quantity),
+    price: num(i.price),
+    notes: str(i.instructions) || undefined,
+    diet: i.is_veg === '1' ? 'veg' : 'nonveg',
+  }));
+}
+
+export async function applyCallback(event: string, body: Body): Promise<{ order_id?: string } | null> {
+  if (str(body.outlet_id) !== process.env.PETPOOJA_REST_ID) return null;
+  const parentId = str(body.parent_order_id);
+  const orderId = str(body.petpooja_order_id || body.order_id);
+
+  return withSessions(sessions => {
+    const session = sessions.find(s => s.id === parentId || (s.petpoojaParentId && s.petpoojaParentId === str(body.petpooja_parent_order_id)))
+      ?? sessions.find(s => s.kots.some(k => k.petpoojaOrderId === orderId) && s.status !== 'closed');
+    const kot = session?.kots.find(k => k.petpoojaOrderId === orderId);
+
+    switch (event) {
+      case 'add': {
+        // Staff added a KOT at the till: show it on the guest's table too.
+        const table = str(body.table_no);
+        let target = session ?? sessions.find(s => s.table === table && s.status !== 'closed');
+        if (!target && table) {
+          target = { id: parentId || `POS${Date.now()}`, table, openedAt: new Date().toISOString(), status: 'open', kots: [] };
+          sessions.push(target);
+        }
+        if (target) {
+          target.petpoojaParentId ||= str(body.petpooja_parent_order_id) || undefined;
+          if (!target.kots.some(k => k.petpoojaOrderId === orderId)) {
+            target.kots.push({ id: `pos-${orderId}`, petpoojaOrderId: orderId, createdAt: new Date().toISOString(), status: 'accepted', source: 'pos', items: itemsFrom(body) });
+          }
+        }
+        return { order_id: str(body.petpooja_order_id) };
+      }
+      case 'edit':
+        if (kot) kot.items = itemsFrom(body);
+        return {};
+      case 'confirm':
+        if (kot) kot.status = 'accepted';
+        return {};
+      case 'reject':
+        if (kot) { kot.status = 'rejected'; kot.reason = str(body.rejection_reason) || undefined; }
+        return {};
+      case 'cancel':
+        if (kot) { kot.status = 'cancelled'; kot.reason = str(body.rejection_reason) || undefined; }
+        return {};
+      case 'bill':
+        if (session) {
+          if (session.status !== 'paid') session.status = 'billed';
+          session.bill = {
+            invoiceId: str(body.invoice_id),
+            url: /^https:\/\//.test(str(body.bill_url)) ? str(body.bill_url) : undefined,
+            itemTotal: num(body.item_total),
+            discountTotal: num(body.discount_total),
+            total: num(body.bill_total),
+            charges: (Array.isArray(body.charges) ? (body.charges as Body[]) : []).map(c => ({ type: str(c.type), amount: num(c.amount) })),
+            taxes: (Array.isArray(body.taxes) ? (body.taxes as Body[]) : []).map(t => ({ type: str(t.type), percent: num(t.percent), amount: num(t.amount) })),
+            receivedAt: new Date().toISOString(),
+          };
+        }
+        return {};
+      case 'close':
+        if (session) { session.status = 'closed'; session.closedAt = new Date().toISOString(); }
+        return {};
+      default:
+        return null;
+    }
+  });
+}
+
+/** Mock only: lets staff testing in mock mode clear a table. */
+export async function closeTable(table: string): Promise<void> {
+  await withSessions(sessions => {
+    for (const s of sessions) if (s.table === table && s.status !== 'closed') { s.status = 'closed'; s.closedAt = new Date().toISOString(); }
+  });
+}
+
+/* ── Paying the bill (in full, or split between people at the table) ── */
+
+const paise = (rupees: number) => Math.round(rupees * 100);
+
+/** Paise still owed on the bill, after payments that have gone through. */
+export function remainingPaise(session: TableSession): number {
+  if (!session.bill) return 0;
+  const paid = (session.payments ?? []).filter(p => p.status === 'paid').reduce((sum, p) => sum + p.amount, 0);
+  return Math.max(0, paise(session.bill.total) - paid);
+}
+
+/**
+ * Starts a payment for `amountPaise` (a share of the bill) or, if omitted,
+ * everything still owed. A share is capped at what is left, and a share that
+ * would leave less than ₹1 behind takes the remainder too.
+ */
+export async function startPayment(table: string, amountPaise?: number): Promise<
+  { kind: 'razorpay'; keyId: string; orderId: string; amount: number; table: string } | { kind: 'simulate'; amount: number }
+> {
+  const session = await openSessionFor(table);
+  if (session?.status === 'paid') throw new OrderError('This bill is already paid.', 409);
+  if (!session?.bill || session.status !== 'billed') throw new OrderError('The bill is not ready yet.', 409);
+  const remaining = remainingPaise(session);
+  if (remaining < 100) throw new OrderError('Nothing left to pay on this bill.', 409);
+
+  let amount = Number.isFinite(amountPaise) ? Math.floor(amountPaise!) : remaining;
+  if (amount < 100) throw new OrderError('The smallest share is ₹1.', 400);
+  if (amount > remaining || remaining - amount < 100) amount = remaining;
+
+  if (!razorpayConfigured()) {
+    if (orderingMode() !== 'mock') throw new OrderError('Paying in the app is not set up yet. Please pay at the counter.', 503);
+    return { kind: 'simulate', amount };
+  }
+
+  const count = (session.payments ?? []).length + 1;
+  let order;
+  try {
+    order = await createRazorpayOrder({
+      amountPaise: amount,
+      receipt: `${session.id}-${session.bill.invoiceId}-${count}`,
+      notes: { table, invoice: session.bill.invoiceId, session: session.id, share: amount === remaining ? 'rest' : 'part' },
+    });
+  } catch (error) {
+    console.error('[payments] razorpay order failed', error);
+    throw new OrderError('Payments are not working just now. Please pay at the counter.', 502);
+  }
+  await withSessions(sessions => {
+    const s = sessions.find(x => x.id === session.id);
+    if (s) (s.payments ??= []).push({ orderId: order.id, amount, status: 'created' });
+  });
+  return { kind: 'razorpay', keyId: razorpayKeyId(), orderId: order.id, amount, table };
+}
+
+/** Browser says Checkout succeeded: trust it only if Razorpay's signature checks out. */
+export async function confirmPayment(input: { table: string; orderId: string; paymentId: string; signature: string }): Promise<SessionView> {
+  if (!checkoutSignatureValid(input.orderId, input.paymentId, input.signature)) {
+    throw new OrderError('We could not confirm that payment. If money was taken, show this screen to our staff.', 400);
+  }
+  await markPaid(input.orderId, input.paymentId);
+  return viewFor(input.table);
+}
+
+/** Test mode without Razorpay keys: pretend the guest paid their share. */
+export async function simulatePayment(table: string, amountPaise?: number): Promise<SessionView> {
+  if (orderingMode() !== 'mock' || razorpayConfigured()) throw new OrderError('Not available.', 404);
+  const start = await startPayment(table, amountPaise);
+  const orderId = `SIM${Date.now()}`;
+  const session = await openSessionFor(table);
+  await withSessions(sessions => {
+    const s = sessions.find(x => x.id === session?.id);
+    if (s) (s.payments ??= []).push({ orderId, amount: start.amount, status: 'created' });
+  });
+  await markPaid(orderId, `SIMPAY${Date.now()}`);
+  return viewFor(table);
+}
+
+/**
+ * Records one payment (once, whichever of Checkout or the webhook gets here
+ * first). When the shares add up to the bill, the table is paid and PetPooja
+ * is told the bill is settled.
+ */
+export async function markPaid(razorpayOrderId: string, paymentId: string): Promise<boolean> {
+  const done = await withSessions(sessions => {
+    const session = sessions.find(s => s.payments?.some(p => p.orderId === razorpayOrderId));
+    const payment = session?.payments?.find(p => p.orderId === razorpayOrderId);
+    if (!session || !payment || payment.status === 'paid') return null;
+    payment.status = 'paid';
+    payment.paymentId = paymentId;
+    payment.paidAt = new Date().toISOString();
+    const fullyPaid = remainingPaise(session) < 100;
+    if (fullyPaid) session.status = 'paid';
+    return { session: structuredClone(session), fullyPaid };
+  });
+  if (!done) return false;
+
+  if (done.fullyPaid && orderingMode() === 'live' && done.session.bill) {
+    const paidTotal = (done.session.payments ?? []).filter(p => p.status === 'paid').reduce((s, p) => s + p.amount, 0) / 100;
+    let settleError: string | undefined;
+    try {
+      await petpooja.settleBill({
+        sessionId: done.session.id,
+        table: done.session.table,
+        invoiceId: done.session.bill.invoiceId,
+        billAmount: done.session.bill.total,
+        paid: paidTotal,
+      });
+    } catch (error) {
+      settleError = (error as Error).message;
+      console.error('[payments] PetPooja settlement failed — settle at the till', error);
+    }
+    await withSessions(sessions => {
+      const s = sessions.find(x => x.id === done.session.id);
+      if (s) { s.settled = !settleError; s.settleError = settleError; }
+    });
+  }
+  return true;
+}

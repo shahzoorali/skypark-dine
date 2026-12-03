@@ -3,6 +3,7 @@ import type { Menu, MenuItem } from '@/lib/menu';
 import { itemPhoto, slugify } from '@/lib/photos';
 import { itemModel } from '@/lib/models';
 import { FoodIcon, categoryIcon } from '@/components/FoodIcons';
+import { AddToCart } from '@/components/Ordering';
 
 const DIET_LABEL: Record<MenuItem['diet'], string> = {
   veg: 'Vegetarian',
@@ -39,6 +40,7 @@ export function MenuItemCard({
   const href = `/dish/${slugify(item.name)}${query.size ? `?${query}` : ''}`;
 
   return (
+    <div className="cardwrap">
     <Link href={href} className={`card${item.inStock ? '' : ' card--out'}`}>
       <div className="card__media">
         {/* Always underneath, so a broken PetPooja image link still shows something. */}
@@ -83,5 +85,7 @@ export function MenuItemCard({
         </div>
       </div>
     </Link>
+    <AddToCart table={tableNo} item={item} />
+    </div>
   );
 }

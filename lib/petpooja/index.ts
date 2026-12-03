@@ -54,9 +54,14 @@ export async function getMenu(
   }
 
   const source = activeSource();
+  // A table number PetPooja does not know (a mistyped or old QR) must not
+  // take the menu down: fall back to the default table's menu.
   const raw =
     source === 'petpooja'
-      ? await fetchDineInMenu(options.tableNo)
+      ? await fetchDineInMenu(options.tableNo).catch(error => {
+          if (!options.tableNo) throw error;
+          return fetchDineInMenu();
+        })
       : mockMenuResponse();
 
   const menu = normalizeMenu(raw, source);

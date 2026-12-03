@@ -1,0 +1,78 @@
+/** A table's dine-in session: every round ordered until the table is closed. */
+export interface TableSession {
+  /** Our id for the session; sent to PetPooja as parent_order_id. */
+  id: string;
+  table: string;
+  openedAt: string;
+  status: 'open' | 'bill_requested' | 'billed' | 'paid' | 'closed';
+  /** PetPooja's own id for the session, learnt from callbacks. */
+  petpoojaParentId?: string;
+  kots: Kot[];
+  bill?: Bill;
+  /** One per person when the bill is split; a single entry when paid in full. */
+  payments?: Payment[];
+  /** Whether PetPooja has been told the bill is paid (bill_settlement). */
+  settled?: boolean;
+  settleError?: string;
+  closedAt?: string;
+}
+
+export type KotStatus = 'sending' | 'sent' | 'accepted' | 'rejected' | 'cancelled' | 'failed';
+
+/** One round of ordering: a Kitchen Order Ticket. */
+export interface Kot {
+  /** Our id; sent as kot.unique_id. */
+  id: string;
+  /** PetPooja's KOT id (order_id in its responses and callbacks). */
+  petpoojaOrderId?: string;
+  createdAt: string;
+  status: KotStatus;
+  /** Rejection / cancellation / failure reason, when PetPooja gives one. */
+  reason?: string;
+  /** 'pos' when staff added it at the till rather than the guest in the app. */
+  source: 'app' | 'pos';
+  items: KotItem[];
+}
+
+export interface KotItem {
+  id: string;
+  name: string;
+  quantity: number;
+  /** Unit price in rupees, from the menu at the time of ordering. */
+  price: number;
+  notes?: string;
+  diet?: string;
+}
+
+export interface Bill {
+  invoiceId: string;
+  url?: string;
+  itemTotal: number;
+  discountTotal: number;
+  total: number;
+  charges: { type: string; amount: number }[];
+  taxes: { type: string; percent?: number; amount: number }[];
+  receivedAt: string;
+}
+
+export interface Payment {
+  /** Razorpay order id (or SIM-… in test mode without Razorpay keys). */
+  orderId: string;
+  paymentId?: string;
+  /** Amount in paise. */
+  amount: number;
+  status: 'created' | 'paid';
+  paidAt?: string;
+}
+
+/** What the browser is allowed to see about a table. */
+export interface SessionView {
+  enabled: boolean;
+  mode: OrderingMode;
+  table?: string;
+  session?: Omit<TableSession, 'id' | 'petpoojaParentId'>;
+  /** How the bill can be paid in the app: 'razorpay', 'simulate' (test mode, no keys) or 'none'. */
+  pay?: 'razorpay' | 'simulate' | 'none';
+}
+
+export type OrderingMode = 'off' | 'mock' | 'live';
