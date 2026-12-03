@@ -93,6 +93,13 @@ export async function placeOrder(input: {
   // Record the KOT first so a slow PetPooja reply cannot lose it.
   const { session, kot } = await withSessions(sessions => {
     let session = sessions.find(s => s.table === input.table && s.status !== 'closed');
+    // A fully paid table is finished: the next guests there start afresh,
+    // even if the till has not sent "table closed" yet.
+    if (session?.status === 'paid') {
+      session.status = 'closed';
+      session.closedAt = new Date().toISOString();
+      session = undefined;
+    }
     if (session && session.status !== 'open') {
       throw new OrderError('The bill for this table has been requested. Please ask our staff to add anything else.', 409);
     }

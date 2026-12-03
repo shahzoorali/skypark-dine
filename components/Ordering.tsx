@@ -219,7 +219,7 @@ export function OrderBar({ table }: { table?: string }) {
   const s = session.session;
   const live = kots.filter(k => k.status !== 'cancelled' && k.status !== 'rejected' && k.status !== 'failed');
   const ordered = live.flatMap(k => k.items).reduce((n, i) => n + i.price * i.quantity, 0);
-  const canOrder = !s || s.status === 'open';
+  const canOrder = !s || s.status === 'open' || s.status === 'paid';
 
   async function send() {
     setBusy(true);
