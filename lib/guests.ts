@@ -1,4 +1,4 @@
-import { dataFile } from '@/lib/dataDir';
+import { readDoc, updateDoc } from '@/lib/docStore';
 /**
  * Guest profiles.
  *
@@ -16,8 +16,6 @@ import { dataFile } from '@/lib/dataDir';
  * for DynamoDB before launch (Amplify's filesystem does not persist).
  */
 
-import { promises as fs } from 'node:fs';
-import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { Menu, MenuItem } from '@/lib/menu';
 import { slugify } from '@/lib/photos';
@@ -70,28 +68,11 @@ export interface GuestStore {
 
 // ── Dev JSON-file store ─────────────────────────────────────────
 
-const FILE = dataFile('guests.json');
-let queue: Promise<unknown> = Promise.resolve();
-
-async function readAll(): Promise<Record<string, GuestProfile>> {
-  try {
-    return JSON.parse(await fs.readFile(FILE, 'utf8'));
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {};
-    throw error;
-  }
-}
-
-function write(mutate: (all: Record<string, GuestProfile>) => void) {
-  const run = queue.then(async () => {
-    const all = await readAll();
-    mutate(all);
-    await fs.mkdir(path.dirname(FILE), { recursive: true });
-    await fs.writeFile(FILE, JSON.stringify(all, null, 2));
-  });
-  queue = run.catch(() => undefined);
-  return run;
-}
+// One document (DynamoDB on Amplify, ./data locally).
+const DOC = 'guests.json';
+const readAll = () => readDoc<Record<string, GuestProfile>>(DOC, () => ({}));
+const write = (mutate: (all: Record<string, GuestProfile>) => void) =>
+  updateDoc<Record<string, GuestProfile>, void>(DOC, () => ({}), mutate);
 
 export const guestStore: GuestStore = {
   async get(id) {

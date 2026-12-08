@@ -1,5 +1,4 @@
-import { dataFile } from '@/lib/dataDir';
-import { promises as fs } from 'node:fs';
+import { allSessions } from '@/lib/orders/store';
 import { getMenu } from '@/lib/petpooja';
 import { slugify } from '@/lib/photos';
 import { guestStore } from '@/lib/guests';
@@ -12,14 +11,6 @@ function istDayStart(daysAgo = 0): number {
   const now = Date.now() + 330 * 60 * 1000;
   const day = Math.floor(now / 86_400_000) * 86_400_000;
   return day - 330 * 60 * 1000 - daysAgo * 86_400_000;
-}
-
-async function allSessions(): Promise<TableSession[]> {
-  try {
-    return JSON.parse(await fs.readFile(dataFile('orders.json'), 'utf8')) as TableSession[];
-  } catch {
-    return [];
-  }
 }
 
 const liveKot = (status: string) => status === 'accepted' || status === 'sent';

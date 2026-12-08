@@ -8,7 +8,7 @@ frontend:
       commands:
         # Amplify only exposes console env vars at build time; write the
         # server-side ones to .env.production so the SSR runtime can read them.
-        - env | grep -E '^(MENU_SOURCE|MENU_CACHE_TTL_MS|PETPOOJA_|ORDERING_MODE|OWNER_PASSWORD|OWNER_SESSION_SECRET|RAZORPAY_|PUBLIC_BASE_URL|DATA_DIR|REVIEWS_AUTO_APPROVE)' >> .env.production
+        - env | grep -E '^(MENU_SOURCE|MENU_CACHE_TTL_MS|PETPOOJA_|ORDERING_MODE|OWNER_PASSWORD|OWNER_SESSION_SECRET|RAZORPAY_|PUBLIC_BASE_URL|DATA_DIR|DOCS_TABLE|DOCS_REGION|REVIEWS_AUTO_APPROVE)' >> .env.production
         - npm run build
   artifacts:
     baseDirectory: .next
