@@ -1297,7 +1297,8 @@ a.card:active { transform: scale(0.985); }
 @media (min-width: 480px) { .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .tile { justify-items: center; text-align: center; }
 .tile__media { width: 84px; height: 84px; aspect-ratio: 1; border-radius: 50%; margin-bottom: 8px; box-shadow: 0 4px 0 rgba(0,0,0,.25); }
-.tile__icon { width: 52px; height: 52px; }
+.tile__media img.tile__icon { width: 64px; height: 64px; object-fit: contain; filter: drop-shadow(0 4px 4px rgba(43,29,20,.25)); }
+.pill img { flex-shrink: 0; margin-left: -6px; object-fit: contain; }
 .tile__name { font-size: 13px; }
 .tile__meta { font-size: 11px; }
 
