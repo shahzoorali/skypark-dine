@@ -1,10 +1,11 @@
+import { dataFile } from '@/lib/dataDir';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { NewReview, Review, ReviewStore } from './index';
 
 /** Dev-only store. data/ is gitignored; see the note in ./index.ts. */
-const FILE = path.join(process.cwd(), 'data', 'reviews.json');
+const FILE = dataFile('reviews.json');
 
 async function readAll(): Promise<Review[]> {
   try {

@@ -1,3 +1,4 @@
+import { dataFile } from '@/lib/dataDir';
 /**
  * Guest profiles.
  *
@@ -69,7 +70,7 @@ export interface GuestStore {
 
 // ── Dev JSON-file store ─────────────────────────────────────────
 
-const FILE = path.join(process.cwd(), 'data', 'guests.json');
+const FILE = dataFile('guests.json');
 let queue: Promise<unknown> = Promise.resolve();
 
 async function readAll(): Promise<Record<string, GuestProfile>> {

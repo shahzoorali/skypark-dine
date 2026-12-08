@@ -1,3 +1,4 @@
+import { dataFile } from '@/lib/dataDir';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import type { TableSession } from './types';
@@ -7,7 +8,7 @@ import type { TableSession } from './types';
  * between requests, so production needs a real database (DynamoDB) behind
  * the same three functions.
  */
-const FILE = path.join(process.cwd(), 'data', 'orders.json');
+const FILE = dataFile('orders.json');
 
 let queue: Promise<unknown> = Promise.resolve();
 

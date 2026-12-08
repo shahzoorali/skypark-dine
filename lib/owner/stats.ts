@@ -1,5 +1,5 @@
+import { dataFile } from '@/lib/dataDir';
 import { promises as fs } from 'node:fs';
-import path from 'node:path';
 import { getMenu } from '@/lib/petpooja';
 import { slugify } from '@/lib/photos';
 import { guestStore } from '@/lib/guests';
@@ -16,7 +16,7 @@ function istDayStart(daysAgo = 0): number {
 
 async function allSessions(): Promise<TableSession[]> {
   try {
-    return JSON.parse(await fs.readFile(path.join(process.cwd(), 'data', 'orders.json'), 'utf8')) as TableSession[];
+    return JSON.parse(await fs.readFile(dataFile('orders.json'), 'utf8')) as TableSession[];
   } catch {
     return [];
   }
