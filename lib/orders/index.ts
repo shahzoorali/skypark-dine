@@ -48,7 +48,16 @@ export async function viewFor(table?: string): Promise<SessionView> {
   const mode = orderingMode();
   if (mode === 'off' || !table) return { enabled: false, mode, table };
   const pay = razorpayConfigured() ? 'razorpay' : mode === 'mock' ? 'simulate' : 'none';
-  return { enabled: true, mode, table, pay, session: publicView(await openSessionFor(table)) };
+  let session = await openSessionFor(table);
+  // Mock: the "kitchen" accepts a round 5 s after it was sent. Done on read,
+  // because serverless hosts freeze timers once the response has gone.
+  if (mode === 'mock' && session?.kots.some(k => k.status === 'sent' && Date.now() - Date.parse(k.createdAt) > 5000)) {
+    for (const k of session.kots) {
+      if (k.status === 'sent' && Date.now() - Date.parse(k.createdAt) > 5000) await updateKot(k.id, { status: 'accepted' });
+    }
+    session = await openSessionFor(table);
+  }
+  return { enabled: true, mode, table, pay, session: publicView(session) };
 }
 
 export interface CartLine { id: string; quantity: number; notes?: string }
@@ -117,7 +126,6 @@ export async function placeOrder(input: {
   let update: Partial<Kot>;
   if (mode === 'mock') {
     update = { status: 'sent', petpoojaOrderId: `MOCK${Date.now()}` };
-    setTimeout(() => void updateKot(kot.id, { status: 'accepted' }), 5000);
   } else {
     try {
       const reply = await petpooja.saveOrder({ sessionId: session.id, table: input.table, kot, customer: { name, mobile }, guests: input.guests });
