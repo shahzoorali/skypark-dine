@@ -5,12 +5,14 @@ import type { Kot } from './types';
  * PetPooja DineIn ordering calls (save_order, request_bill, bill_settlement),
  * per "Petpooja DineIn API (New Flow)". Server-side only.
  *
- * Still to confirm with PetPooja before going live:
- *  - the base URL (the doc only shows petpooja_url + '/save_order')
- *  - our platform_id
- *  - whether these calls need the app-key / app-secret / access-token the
- *    menu call uses (the doc's examples do not show them; we send them
- *    anyway, which a gateway that does not need them ignores).
+ * Production details from PetPooja (Dec 2026):
+ *  - base URL https://ordgendineincb.petpooja.com (save_order, request_bill,
+ *    bill_settlement); outlet m5odcjr4; platform_id 368084,
+ *    platform name "Sky Park DineIn API"; same app-key/secret/access-token.
+ *  - No sandbox: tests go to the live outlet's till.
+ *  - Custom payment types are not supported: bill_settlement closes the table
+ *    and the POS settles it with its default payment mode.
+ *  - No IP whitelisting for now.
  */
 
 function config() {
@@ -26,7 +28,7 @@ function config() {
     base,
     restId,
     platformId,
-    platformName: process.env.PETPOOJA_PLATFORM_NAME || 'Skypark Dine-in',
+    platformName: process.env.PETPOOJA_PLATFORM_NAME || 'Sky Park DineIn API',
     auth: {
       'app-key': process.env.PETPOOJA_APP_KEY,
       'app-secret': process.env.PETPOOJA_APP_SECRET,
