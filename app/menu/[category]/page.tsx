@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { CategoryArt } from '@/components/FoodIcons';
+import { CategoryIcon } from '@/components/CategoryIcons';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getMenu } from '@/lib/petpooja';
@@ -52,7 +52,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
               aria-current={other.id === category.id ? 'page' : undefined}
               scroll={false}
             >
-              <CategoryArt name={other.name} size={24} />
+              <CategoryIcon name={other.name} size={24} />
               {other.name}
             </Link>
           ))}

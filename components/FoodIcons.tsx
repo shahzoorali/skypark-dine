@@ -302,26 +302,6 @@ export function categoryIcon(name: string): IconName {
   return rules.find(([re]) => re.test(n))?.[1] ?? 'cloche';
 }
 
-/** 3D category art in public/icons/3d (256px WebP). */
-export function categoryArt(name: string): string {
-  const n = name.toLowerCase();
-  const rules: [RegExp, string][] = [
-    [/pizza/, 'pizza'], [/burger/, 'burger'], [/sandwich/, 'sandwich'], [/wrap|roll/, 'burrito'],
-    [/salad/, 'ingredients'], [/pasta/, 'chef-female'], [/noodle/, 'noodles-ramen'], [/rice|pulao|biryani/, 'rice'],
-    [/sea-?food|prawn|fish/, 'sushi'], [/chinese/, 'dumplings'], [/continental starter/, 'hot-dog'],
-    [/starter|sizzler|grill/, 'barbeque'], [/roti|naan|bread|paratha/, 'food-preparation'], [/side|fries/, 'french-fries'],
-    [/dessert|sweet|cake/, 'ice-cream'], [/shake/, 'smoothie'], [/mocktail|cocktail|juice/, 'juice'],
-    [/hot bev|coffee|tea/, 'coffee'], [/cold bev|drink|beverage/, 'soft-drink'], [/indian/, 'chef-male'],
-    [/main/, 'fork-and-knife'],
-  ];
-  return `/icons/3d/${rules.find(([re]) => re.test(n))?.[1] ?? 'restaurant'}.webp`;
-}
-
-export function CategoryArt({ name, size = 64, className }: { name: string; size?: number; className?: string }) {
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={categoryArt(name)} alt="" width={size} height={size} className={className} loading="lazy" decoding="async" />;
-}
-
 /** Picks an icon for a free-text ingredient from content/dishes.ts. */
 export function ingredientIcon(name: string): IconName {
   const n = name.toLowerCase();

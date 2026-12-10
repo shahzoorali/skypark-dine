@@ -7,7 +7,8 @@ import { LoyaltyTeaser } from '@/components/Loyalty';
 import { heroPhoto } from '@/lib/photos';
 import { waiterDishes } from '@/lib/waiter';
 import { categoryTiles, withQuery } from '@/lib/categories';
-import { CategoryArt, FoodIcon } from '@/components/FoodIcons';
+import { FoodIcon } from '@/components/FoodIcons';
+import { CategoryIcon } from '@/components/CategoryIcons';
 
 // The menu changes when the kitchen changes it; the adapter holds the cache.
 export const dynamic = 'force-dynamic';
@@ -65,7 +66,7 @@ export default async function HomePage({
                 className={`tile${tile.available ? '' : ' tile--out'}`}
               >
                 <span className="tile__media">
-                  <CategoryArt name={tile.name} size={72} className="tile__icon" />
+                  <CategoryIcon name={tile.name} size={58} className="tile__icon" />
                 </span>
                 <span className="tile__name">{tile.name}</span>
                 <span className="tile__meta">
