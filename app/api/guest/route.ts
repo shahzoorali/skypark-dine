@@ -4,13 +4,13 @@ import { slugify } from '@/lib/photos';
 import type { MenuItem } from '@/lib/menu';
 import {
   CONSENT_COOKIE, GUEST_COOKIE, type GuestEvent, type GuestProfile,
-  guestStore, newProfile, recommend, record, touch,
+  guestStore, lastVisit, newProfile, recommend, record, toRate, touch,
 } from '@/lib/guests';
 
 export const dynamic = 'force-dynamic';
 
 const YEAR = 60 * 60 * 24 * 365;
-const EVENTS: GuestEvent[] = ['view', 'favourite', 'unfavourite', 'ask'];
+const EVENTS: GuestEvent[] = ['view', 'favourite', 'unfavourite', 'ask', 'like', 'dislike', 'unrate'];
 
 function cookieOptions() {
   return { httpOnly: true, sameSite: 'lax' as const, secure: process.env.NODE_ENV === 'production', maxAge: YEAR, path: '/' };
@@ -48,11 +48,26 @@ export async function GET() {
   await guestStore.save(profile);
   const menu = await getMenu();
   const recs = recommend(profile, menu);
+  const byId = new Map(menu.categories.flatMap(c => c.items).map(i => [i.id, i]));
+  const visit = lastVisit(profile);
+  // Only offer "last time" once that visit is over (not the round they just sent).
+  const lastTime = visit && Date.now() - Date.parse(visit.at) > 3 * 60 * 60 * 1000
+    ? {
+        at: visit.at,
+        items: visit.items.map(i => {
+          const item = byId.get(i.id);
+          return { id: i.id, slug: i.slug, name: i.name, quantity: i.quantity, price: item?.price ?? i.price, diet: item?.diet ?? 'unknown', available: Boolean(item?.inStock), rating: profile.ratings?.[i.slug] };
+        }),
+      }
+    : undefined;
   return Response.json({
     consent: 'yes',
     returning: profile.visits > 1,
     visits: profile.visits,
     favourites: profile.favourites,
+    ratings: profile.ratings ?? {},
+    toRate: toRate(profile),
+    lastTime,
     recommendations: {
       favourites: recs.favourites.map(card),
       usual: recs.usual.map(card),

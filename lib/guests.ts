@@ -26,7 +26,18 @@ export const CONSENT_COOKIE = 'sp_consent';
 /** A gap this long between requests starts a new visit. */
 const VISIT_GAP_MS = 3 * 60 * 60 * 1000;
 
-export type GuestEvent = 'view' | 'favourite' | 'unfavourite' | 'ask';
+export type GuestEvent = 'view' | 'favourite' | 'unfavourite' | 'ask' | 'like' | 'dislike' | 'unrate';
+
+/** One round this guest ordered from the app. */
+export interface PastOrder {
+  at: string;
+  table: string;
+  items: { id: string; slug: string; name: string; quantity: number; price: number }[];
+  total: number;
+}
+
+const MAX_ORDERS = 50;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface GuestProfile {
   id: string;
@@ -40,6 +51,10 @@ export interface GuestProfile {
   interest: Record<string, number>;
   /** Most recent first, capped. */
   recentlyViewed: string[];
+  /** Rounds ordered from the app, newest first, capped. */
+  orders?: PastOrder[];
+  /** Dish slug -> 1 (liked) or -1 (didn't like). */
+  ratings?: Record<string, 1 | -1>;
   loyalty?: LoyaltyCard;
 }
 
@@ -122,8 +137,69 @@ export function record(profile: GuestProfile, event: GuestEvent, dishSlug: strin
     case 'unfavourite':
       profile.favourites = profile.favourites.filter(s => s !== dishSlug);
       break;
+    case 'like':
+    case 'dislike':
+      profile.ratings = { ...profile.ratings, [dishSlug]: event === 'like' ? 1 : -1 };
+      break;
+    case 'unrate':
+      if (profile.ratings) delete profile.ratings[dishSlug];
+      break;
   }
   return profile;
+}
+
+/** Adds a round the guest just ordered to their history. */
+export function recordOrder(profile: GuestProfile, order: Omit<PastOrder, 'total'>): GuestProfile {
+  const total = order.items.reduce((n, i) => n + i.price * i.quantity, 0);
+  profile.orders = [{ ...order, total }, ...(profile.orders ?? [])].slice(0, MAX_ORDERS);
+  return profile;
+}
+
+/** The guest's last visit's dishes (rounds within 4 h of the newest), merged. */
+export function lastVisit(profile: GuestProfile): PastOrder | undefined {
+  const orders = profile.orders ?? [];
+  if (!orders.length) return undefined;
+  const newest = Date.parse(orders[0].at);
+  const merged = new Map<string, PastOrder['items'][number]>();
+  for (const order of orders) {
+    if (newest - Date.parse(order.at) > 4 * 60 * 60 * 1000) break;
+    for (const item of order.items) {
+      const existing = merged.get(item.id);
+      if (existing) existing.quantity += item.quantity;
+      else merged.set(item.id, { ...item });
+    }
+  }
+  const items = [...merged.values()];
+  return { at: orders[0].at, table: orders[0].table, items, total: items.reduce((n, i) => n + i.price * i.quantity, 0) };
+}
+
+/** Dishes from today's orders that have not been rated yet. */
+export function toRate(profile: GuestProfile): { slug: string; name: string }[] {
+  const visit = lastVisit(profile);
+  if (!visit || Date.now() - Date.parse(visit.at) > DAY_MS) return [];
+  return visit.items.filter(i => !profile.ratings?.[i.slug]).map(i => ({ slug: i.slug, name: i.name }));
+}
+
+const SPICY = /peri|schezwan|szechuan|chil+i|spicy|hot|jalape|tandoori|masala|kolhapuri|pepper|sriracha|naga|mirchi/i;
+
+/**
+ * How strongly the guest likes each dish. Orders count most (4 per plate,
+ * fading over ~3 months), then likes, favourites, AI waiter questions and
+ * views. A "didn't like" rating knocks a dish out entirely.
+ */
+export function scores(profile: GuestProfile, now = Date.now()): Map<string, number> {
+  const out = new Map<string, number>();
+  const add = (slug: string, by: number) => out.set(slug, (out.get(slug) ?? 0) + by);
+  for (const [slug, score] of Object.entries(profile.interest)) add(slug, score);
+  for (const order of profile.orders ?? []) {
+    const fade = Math.pow(0.5, (now - Date.parse(order.at)) / (45 * DAY_MS));
+    for (const item of order.items) add(item.slug, 4 * Math.min(item.quantity, 3) * fade + 1);
+  }
+  for (const [slug, rating] of Object.entries(profile.ratings ?? {})) {
+    if (rating === 1) add(slug, 6);
+    else out.set(slug, -100);
+  }
+  return out;
 }
 
 export interface Taste {
@@ -131,6 +207,14 @@ export interface Taste {
   likelyVeg: boolean;
   /** Section names, strongest first. */
   topSections: string[];
+  /** 'spicy' / 'mild' once there is enough to go on. */
+  spice?: 'spicy' | 'mild';
+  /** Average spend per visit in rupees, from app orders. */
+  avgSpend?: number;
+  /** Dishes they said they didn't like: never suggested. */
+  avoid: string[];
+  /** Times they have ordered from the app. */
+  orderCount: number;
 }
 
 function indexMenu(menu: Menu) {
@@ -146,16 +230,30 @@ export function taste(profile: GuestProfile, menu: Menu): Taste {
   const sections = new Map<string, number>();
   let veg = 0;
   let other = 0;
-  for (const [slug, score] of Object.entries(profile.interest)) {
+  let spicy = 0;
+  let mild = 0;
+  for (const [slug, score] of scores(profile)) {
     const entry = bySlug.get(slug);
-    if (!entry) continue;
+    if (!entry || score <= 0) continue;
     sections.set(entry.section, (sections.get(entry.section) ?? 0) + score);
     if (entry.item.diet === 'veg') veg += score;
     else if (entry.item.diet !== 'unknown') other += score;
+    if (SPICY.test(`${entry.item.name} ${entry.item.description ?? ''} ${entry.item.tags.join(' ')}`)) spicy += score;
+    else mild += score;
   }
+  const visits = new Map<string, number>();
+  for (const order of profile.orders ?? []) {
+    const day = order.at.slice(0, 10);
+    visits.set(day, (visits.get(day) ?? 0) + order.total);
+  }
+  const spend = [...visits.values()];
   return {
     likelyVeg: veg >= 3 && other === 0,
     topSections: [...sections.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name).slice(0, 3),
+    spice: spicy + mild < 8 ? undefined : spicy / (spicy + mild) > 0.5 ? 'spicy' : spicy / (spicy + mild) < 0.15 ? 'mild' : undefined,
+    avgSpend: spend.length ? Math.round(spend.reduce((a, b) => a + b, 0) / spend.length) : undefined,
+    avoid: Object.entries(profile.ratings ?? {}).filter(([, r]) => r === -1).map(([slug]) => slug),
+    orderCount: profile.orders?.length ?? 0,
   };
 }
 
@@ -170,28 +268,37 @@ export interface Recommendations {
 export function recommend(profile: GuestProfile, menu: Menu): Recommendations {
   const bySlug = indexMenu(menu);
   const t = taste(profile, menu);
+  const score = scores(profile);
+  const avoid = new Set(t.avoid);
   const pick = (slugs: string[]) =>
-    slugs.map(slug => bySlug.get(slug)?.item).filter((item): item is MenuItem => Boolean(item));
+    slugs.filter(slug => !avoid.has(slug)).map(slug => bySlug.get(slug)?.item).filter((item): item is MenuItem => Boolean(item));
 
   const favourites = pick(profile.favourites);
   const usual = pick(
-    Object.entries(profile.interest)
-      .filter(([slug, score]) => score >= 2 && !profile.favourites.includes(slug))
+    [...score.entries()]
+      .filter(([slug, s]) => s >= 2 && !profile.favourites.includes(slug))
       .sort((a, b) => b[1] - a[1])
       .map(([slug]) => slug),
   ).filter(item => item.inStock).slice(0, 6);
 
-  const seen = new Set(Object.keys(profile.interest));
-  const tryNew: MenuItem[] = [];
-  for (const section of t.topSections) {
+  // New dishes from the sections they like, nearest their taste first.
+  const seen = new Set(score.keys());
+  const candidates: { item: MenuItem; fit: number }[] = [];
+  t.topSections.forEach((section, rank) => {
     const category = menu.categories.find(c => c.name === section);
     for (const item of category?.items ?? []) {
-      if (tryNew.length >= 6) break;
-      if (!item.inStock || seen.has(slugify(item.name))) continue;
+      const slug = slugify(item.name);
+      if (!item.inStock || seen.has(slug)) continue;
       if (t.likelyVeg && item.diet !== 'veg') continue;
-      tryNew.push(item);
+      let fit = 3 - rank;
+      const isSpicy = SPICY.test(`${item.name} ${item.description ?? ''} ${item.tags.join(' ')}`);
+      if (t.spice === 'spicy' && isSpicy) fit += 1.5;
+      if (t.spice === 'mild' && isSpicy) fit -= 2;
+      if (t.avgSpend && item.price > t.avgSpend) fit -= 1;
+      candidates.push({ item, fit });
     }
-  }
+  });
+  const tryNew = candidates.sort((a, b) => b.fit - a.fit).slice(0, 6).map(c => c.item);
   return { favourites, usual, tryNew };
 }
 
@@ -207,6 +314,12 @@ export function describeForWaiter(profile: GuestProfile, menu: Menu): string {
     profile.recentlyViewed.length ? `Recently looked at: ${names(profile.recentlyViewed)}.` : null,
     t.topSections.length ? `Most interested in: ${t.topSections.join(', ')}.` : null,
     t.likelyVeg ? 'Seems to prefer vegetarian food (ask before assuming).' : null,
+    t.orderCount ? `Has ordered ${t.orderCount} time${t.orderCount > 1 ? 's' : ''} from the app.` : null,
+    lastVisit(profile) ? `Last visit they had: ${lastVisit(profile)!.items.map(i => i.name).slice(0, 6).join(', ')}.` : null,
+    profile.ratings && Object.values(profile.ratings).includes(1)
+      ? `Liked: ${names(Object.keys(profile.ratings).filter(s => profile.ratings![s] === 1))}.` : null,
+    t.avoid.length ? `Did NOT like (never suggest): ${names(t.avoid)}.` : null,
+    t.spice === 'spicy' ? 'Enjoys spicy food.' : t.spice === 'mild' ? 'Tends to pick mild dishes.' : null,
   ];
   return `What we know about this guest from this phone: ${parts.filter(Boolean).join(' ')} Use this to tailor suggestions, mixing in something new they haven't tried. Don't recite it back to them or mention that you track it unless they ask.`;
 }

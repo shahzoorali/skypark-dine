@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { SessionView } from '@/lib/orders/types';
 import { FoodIcon } from '@/components/FoodIcons';
+import { RateDishes } from '@/components/Guest';
 
 /* ── Cart: one per table, kept in localStorage so a reload keeps it ── */
 
@@ -61,6 +62,12 @@ function changeQty(table: string, item: Omit<CartLine, 'quantity'>, delta: numbe
     else lines[index] = { ...lines[index], quantity };
   }
   setCart({ table, lines });
+}
+
+/** Puts a whole earlier order in the cart (used by "Order again"). */
+export function addLinesToCart(table: string, items: Omit<CartLine, 'notes'>[]) {
+  load();
+  for (const item of items) changeQty(table, { id: item.id, name: item.name, price: item.price, diet: item.diet }, item.quantity);
 }
 
 function setNotes(table: string, id: string, notes: string) {
@@ -480,7 +487,12 @@ export function OrderBar({ table }: { table?: string }) {
                     const sharePaise = split > 1 ? Math.min(leftPaise, Math.ceil(totalPaise / split)) : leftPaise;
                     const paidCount = (s.payments ?? []).filter(p => p.status === 'paid').length;
                     if (s.status === 'paid') {
-                      return <p className="bill__paid" role="status">✓ Paid {rupees(paidPaise / 100)}{paidCount > 1 ? ` in ${paidCount} payments` : ''} — thank you! You’re all set.</p>;
+                      return (
+                        <>
+                          <p className="bill__paid" role="status">✓ Paid {rupees(paidPaise / 100)}{paidCount > 1 ? ` in ${paidCount} payments` : ''} — thank you! You’re all set.</p>
+                          <RateDishes refresh />
+                        </>
+                      );
                     }
                     if (session.pay === 'none') {
                       return <p className="order__fine">Pay at the counter or ask your server for the card machine.</p>;
