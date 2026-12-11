@@ -1410,3 +1410,35 @@ a.card:active { transform: scale(0.985); }
 .oreview__text { margin: 0; font-size: 14px; }
 .owner__h2, .owner__h3, .owner__title { color: var(--fg-on-inverse); }
 .owner__h3 { color: var(--fg-on-inverse-2); }
+
+/* ── Last time / rate your food ── */
+.lasttime__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 6px 0 14px;
+  border-radius: var(--radius-pill);
+  background: #1E1E1E;
+  border: 1px solid rgba(245, 240, 232, 0.12);
+  color: var(--fg-on-inverse);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.rate { display: inline-flex; gap: 2px; }
+.rate button {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  border: 0;
+  background: transparent;
+  font-size: 17px;
+  cursor: pointer;
+  opacity: .55;
+  filter: grayscale(1);
+}
+.rate button[aria-pressed="true"] { opacity: 1; filter: none; background: rgba(243, 112, 33, .22); }
+.lasttime__again { margin-top: 10px; }
+.ratedishes .lasttime__item { background: rgba(0,0,0,.25); }
+/* Photo category pictures fill more of the tile than line icons. */
+.tile__icon.cat-photo { width: 86px; height: 86px; object-fit: contain; }
+.pill .cat-photo { flex-shrink: 0; margin-left: -8px; width: 28px; height: 28px; object-fit: contain; }

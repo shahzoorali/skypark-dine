@@ -207,7 +207,35 @@ export function categoryIconName(category: string): CategoryIconName {
   return rules.find(([re]) => re.test(n))?.[1] ?? 'cloche';
 }
 
+/**
+ * Photo-style food pictures (POC: taken from Swiggy's "What's on your mind?"
+ * strip — replace with licensed or own photos before launch). Categories with
+ * no match fall back to the drawn icons above.
+ */
+const PHOTOS: [RegExp, string][] = [
+  [/pizza/, 'pizzas'], [/burger/, 'burgers'], [/shawarma|sandwich|sub\b/, 'shawarma'], [/wrap|roll|frank/, 'rolls'],
+  [/salad/, 'salad'], [/pasta/, 'pasta'], [/noodle|hakka/, 'noodles'], [/biryani|rice|pulao/, 'biryani'],
+  [/momo|dumpling|dim ?sum/, 'momos'], [/chinese|oriental|asian|wok/, 'chinese'], [/dosa|south/, 'dosa'],
+  [/idli/, 'idli'], [/khichdi/, 'khichdi'], [/roti|naan|bread|paratha|kulcha|indian|curry|tandoor/, 'north-indian'],
+  [/ice ?cream|sundae|gelato|scoop/, 'ice-cream'], [/pastr|bakery|bake/, 'pastry'], [/cake/, 'cakes'],
+  [/dessert|sweet|brownie|waffle/, 'dessert'], [/shake|smoothie|thick/, 'shake'],
+  // No exact picture: nearest look-alike so the grid stays all-photo.
+  [/sea-?food|prawn|fish/, 'chinese'], [/continental/, 'pasta'], [/side/, 'salad'],
+  [/beverage|drink|mocktail|juice|coffee|tea/, 'shake'],
+];
+
+export function categoryPhoto(category: string): string | undefined {
+  const n = category.toLowerCase();
+  const file = PHOTOS.find(([re]) => re.test(n))?.[1];
+  return file ? `/icons/food/${file}.webp` : undefined;
+}
+
 export function CategoryIcon({ name, size = 64, className }: { name: string; size?: number; className?: string }) {
+  const photo = categoryPhoto(name);
+  if (photo) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={photo} alt="" width={size} height={size} className={`${className ?? ''} cat-photo`} loading="lazy" decoding="async" />;
+  }
   return (
     <svg
       viewBox="0 0 24 24"
