@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { Wordmark } from '@/components/Wordmark';
 import { FoodIcon } from '@/components/FoodIcons';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
@@ -138,7 +139,7 @@ export function LoyaltyCard() {
     <>
       <div className={`lcard${full ? ' lcard--ready' : ''}`}>
         <div className="lcard__top">
-          <span className="lcard__brand">SKYPARK</span>
+          <Wordmark tone="cream" height={30} className="lcard__brand" />
           <span className="lcard__label">Loyalty card</span>
         </div>
 
@@ -351,7 +352,7 @@ function ScratchCard({ amount, onReveal, onClose }: { amount: number; onReveal: 
   return (
     <div className="scratch" role="dialog" aria-modal="true" aria-label="Scratch card">
       <div className="scratch__sheet">
-        <p className="scratch__title">{state === 'revealed' ? 'You won!' : 'Your Skypark gift'}</p>
+        <p className="scratch__title">{state === 'revealed' ? 'You won!' : <>Your <Wordmark tone="cream" height={26} /> gift</>}</p>
         <div className="scratch__card">
           <div className="scratch__prize">
             {state === 'error' ? (

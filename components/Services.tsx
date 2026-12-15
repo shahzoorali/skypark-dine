@@ -1,9 +1,11 @@
+import { Wordmark } from '@/components/Wordmark';
+
 /** Skypark Services — coming-soon teaser (placeholder). */
 export function ServicesTeaser() {
   return (
     <section className="services" aria-labelledby="services-title">
       <span className="services__badge">Coming soon</span>
-      <h2 id="services-title" className="services__title">Skypark Services</h2>
+      <h2 id="services-title" className="services__title"><Wordmark tone="cream" height={34} /> Services</h2>
       <p className="services__text">Arrive in style. Chauffeured luxury rides to and from Skypark, private events and more.</p>
       <ul className="services__list">
         <li>Limousine pick-up</li>

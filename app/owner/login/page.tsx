@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Wordmark } from '@/components/Wordmark';
 import { redirect } from 'next/navigation';
 import { LoginForm } from '@/components/OwnerControls';
 import { isOwner, ownerConfigured } from '@/lib/owner/auth';
@@ -10,7 +11,7 @@ export default async function OwnerLoginPage() {
   if (await isOwner()) redirect('/owner');
   return (
     <main className="app owner owner--login">
-      <h1 className="owner__title">Skypark owner</h1>
+      <h1 className="owner__title"><Wordmark height={34} /> owner</h1>
       {ownerConfigured() ? (
         <LoginForm />
       ) : (

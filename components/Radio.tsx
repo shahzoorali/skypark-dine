@@ -8,6 +8,7 @@
  */
 
 import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { Wordmark } from '@/components/Wordmark';
 import { usePathname } from 'next/navigation';
 
 export const TRACKS = [
@@ -117,27 +118,26 @@ export function RadioBanner() {
           aria-hidden="true"
         />
       ))}
-      <div className="rbanner__top">
-        <span className="rbanner__onair"><span className="live-dot" /> {on ? 'Now playing' : 'Skypark Radio'}</span>
-        <Brand height={12} />
-      </div>
       <div className="rbanner__cover">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img key={current.cover} src={current.cover} alt={`${current.title} cover`} width={600} height={600} />
       </div>
-      <div className="rbanner__meta">
+      <div className="rbanner__body">
+        <div className="rbanner__top">
+          <span className="rbanner__onair"><span className="live-dot" /> {on ? 'Now playing' : <><Wordmark tone="cream" height={16} /> Radio</>}</span>
+        </div>
         <div className="rbanner__text">
           <p className="rbanner__title">{current.title}</p>
-          <p className="rbanner__by">{current.by} · Banjara Hills, Hyderabad</p>
+          <p className="rbanner__by">{current.by} · <Brand height={9} /></p>
           <p className="rbanner__note">Preview · live radio coming soon</p>
         </div>
-        <Eq on={on} />
-      </div>
-      <div className="rbanner__controls">
-        <button type="button" className="rbanner__play" onClick={toggle} aria-label={on ? 'Pause preview' : 'Play preview'}>
-          {on ? '❚❚' : '▶'}
-        </button>
-        <button type="button" className="rbanner__next" onClick={next} aria-label="Next station">⏭ Next station</button>
+        <div className="rbanner__controls">
+          <button type="button" className="rbanner__play" onClick={toggle} aria-label={on ? 'Pause preview' : 'Play preview'}>
+            {on ? '❚❚' : '▶'}
+          </button>
+          <button type="button" className="rbanner__next" onClick={next} aria-label="Next station">⏭</button>
+          <Eq on={on} />
+        </div>
       </div>
     </section>
   );

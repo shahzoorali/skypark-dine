@@ -1500,28 +1500,27 @@ a.card:active { transform: scale(0.985); }
 .loyalty-hint a { color: var(--skypark-orange); font-weight: 700; }
 
 /* ── Homepage radio banner (replaces the hero photo) ── */
-.rbanner { position: relative; isolation: isolate; overflow: clip; margin: var(--space-3) var(--space-4) var(--space-4); padding: 16px; border-radius: 20px; display: grid; gap: 14px; color: #fff; box-shadow: 0 16px 40px rgba(0, 0, 0, .45); }
+.rbanner { position: relative; isolation: isolate; overflow: clip; height: 30svh; min-height: 168px; margin: var(--space-3) var(--space-4) var(--space-4); padding: 12px; border-radius: 18px; display: flex; gap: 14px; color: #fff; box-shadow: 0 12px 30px rgba(0, 0, 0, .4); }
 .rbanner__bg { position: absolute; inset: -40px; z-index: -1; background: center / cover; filter: blur(36px) saturate(1.4) brightness(.55); transform: scale(1.1); opacity: 0; transition: opacity .6s ease; }
 .rbanner__bg.is-current { opacity: 1; }
-.rbanner__note { margin: 6px 0 0; font-size: 11px; letter-spacing: .04em; color: rgba(255, 255, 255, .55); }
-.rbanner__top { display: flex; justify-content: space-between; align-items: center; }
-.rbanner__top .radio__brand { color: rgba(255, 255, 255, .8); }
-.rbanner__top .radio__brand img { height: 12px; }
-.rbanner__onair { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
-.rbanner:not(.rbanner--on) .live-dot { background: rgba(255, 255, 255, .5); box-shadow: none; }
-.rbanner__cover { aspect-ratio: 1; width: 100%; border-radius: 14px; overflow: hidden; box-shadow: 0 12px 30px rgba(0, 0, 0, .5); }
+.rbanner__cover { width: min(44%, calc(30svh - 24px)); aspect-ratio: 1; flex: none; align-self: center; border-radius: 12px; overflow: hidden; box-shadow: 0 8px 22px rgba(0, 0, 0, .5); }
 .rbanner__cover img { width: 100%; height: 100%; object-fit: cover; display: block; animation: cover-in .45s ease; }
 .rbanner--on .rbanner__cover img { animation: cover-in .45s ease, cover-breathe 6s ease-in-out .45s infinite; }
 @keyframes cover-in { from { opacity: 0; transform: scale(.96); } }
 @keyframes cover-breathe { 50% { transform: scale(1.025); } }
-.rbanner__meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rbanner__body { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; }
+.rbanner__onair { display: inline-flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+.rbanner:not(.rbanner--on) .live-dot { background: rgba(255, 255, 255, .5); box-shadow: none; }
 .rbanner__text { min-width: 0; }
-.rbanner__title { margin: 0; font-family: var(--font-display); font-weight: 900; font-size: 24px; line-height: 1.15; }
-.rbanner__by { margin: 4px 0 0; font-size: 13px; color: rgba(255, 255, 255, .72); }
-.rbanner .radio__eq { width: 28px; height: 26px; }
-.rbanner__controls { display: flex; align-items: center; gap: 12px; }
-.rbanner__play { width: 60px; height: 60px; flex: none; border: 0; border-radius: 50%; background: var(--skypark-orange); color: #fff; font-size: 20px; cursor: pointer; box-shadow: 0 6px 18px rgba(243, 112, 33, .45); }
-.rbanner__next { flex: 1; height: 48px; border-radius: var(--radius-pill); border: 1px solid rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .08); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.rbanner__title { margin: 0; font-family: var(--font-display); font-weight: 900; font-size: clamp(16px, 2.6svh, 22px); line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rbanner__by { margin: 4px 0 0; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 12px; color: rgba(255, 255, 255, .75); }
+.rbanner__by .radio__brand { font-size: 10px; color: rgba(255, 255, 255, .75); }
+.rbanner__by .radio__brand img { height: 9px; }
+.rbanner__note { margin: 3px 0 0; font-size: 10px; letter-spacing: .03em; color: rgba(255, 255, 255, .5); }
+.rbanner__controls { display: flex; align-items: center; gap: 10px; }
+.rbanner__play { width: 44px; height: 44px; flex: none; border: 0; border-radius: 50%; background: var(--skypark-orange); color: #fff; font-size: 16px; cursor: pointer; box-shadow: 0 5px 14px rgba(243, 112, 33, .45); }
+.rbanner__next { width: 40px; height: 40px; flex: none; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .08); color: #fff; font-size: 14px; cursor: pointer; }
+.rbanner .radio__eq { margin-left: auto; width: 24px; height: 22px; }
 @media (prefers-reduced-motion: reduce) { .rbanner__cover img, .rbanner--on .rbanner__cover img { animation: none; } }
 
 /* Homepage: the top bar floats and slides in/out instead of taking space. */
@@ -1529,3 +1528,15 @@ a.card:active { transform: scale(0.985); }
 .radio--away { transform: translateY(-100%); opacity: 0; pointer-events: none; }
 .header { transition: top .25s ease; }
 @media (prefers-reduced-motion: reduce) { .radio--float, .header { transition: none; } }
+/* Short screens: keep the 30%-high banner from overflowing. */
+@media (max-height: 740px) {
+  .rbanner__note { display: none; }
+  .rbanner__title { -webkit-line-clamp: 1; }
+}
+
+/* ── Skypark wordmark in brand labels ── */
+.wordmark { display: inline-block; width: auto; vertical-align: middle; }
+.lcard__brand.wordmark { height: 30px; margin: -4px 0; }
+.home__h2--brand, .services__title, .owner__title, .scratch__title { display: flex; align-items: center; gap: 8px; }
+.scratch__title { justify-content: center; }
+.rbanner__onair .wordmark { margin: -2px 0; }

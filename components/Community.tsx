@@ -8,6 +8,7 @@
  */
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Wordmark } from '@/components/Wordmark';
 import type { CafeEvent } from '@/lib/events';
 
 /* ── Events ── */
@@ -69,7 +70,7 @@ export function ShortsRail() {
   return (
     <section className="home__section" aria-labelledby="shorts-title">
       <div className="home__section-head">
-        <h2 id="shorts-title" className="home__h2">Skypark shorts</h2>
+        <h2 id="shorts-title" className="home__h2 home__h2--brand"><Wordmark height={30} /> shorts</h2>
         <span className="community__tag">Placeholder</span>
       </div>
       <ul className="rail">
