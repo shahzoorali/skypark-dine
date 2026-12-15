@@ -1540,3 +1540,12 @@ a.card:active { transform: scale(0.985); }
 .home__h2--brand, .services__title, .owner__title, .scratch__title { display: flex; align-items: center; gap: 8px; }
 .scratch__title { justify-content: center; }
 .rbanner__onair .wordmark { margin: -2px 0; }
+
+/* ── Loyalty: completed cards stats ── */
+.lstats { margin: var(--space-3) 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.lstats > div { padding: 10px 12px; border-radius: var(--radius-sm); background: #1E1E1E; border: 1px solid var(--border-on-inverse); }
+.lstats dt { font-size: 11px; color: var(--fg-on-inverse-2); }
+.lstats dd { margin: 4px 0 0; display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-weight: 900; font-size: 22px; color: var(--skypark-gold); }
+.lstats__stack { position: relative; height: 18px; flex: none; }
+.lstats__stack:empty { display: none; }
+.lstats__stack i { position: absolute; left: 0; top: 2px; width: 18px; height: 13px; border-radius: 3px; background: linear-gradient(145deg, #8a5a2b, #3b2b1e); border: 1px solid var(--skypark-gold); }

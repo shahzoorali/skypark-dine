@@ -19,6 +19,7 @@ interface CardView {
   spend?: number;
   totalSpend?: number;
   giftsToOpen?: number;
+  cardsCompleted?: number;
   rewardsAvailable?: number;
   rewardsRedeemed?: number;
 }
@@ -140,7 +141,7 @@ export function LoyaltyCard() {
       <div className={`lcard${full ? ' lcard--ready' : ''}`}>
         <div className="lcard__top">
           <Wordmark tone="cream" height={30} className="lcard__brand" />
-          <span className="lcard__label">Loyalty card</span>
+          <span className="lcard__label">{card.member ? `Card #${(card.cardsCompleted ?? 0) + (gifts > 0 ? 0 : 1)}` : 'Loyalty card'}</span>
         </div>
 
         <p className="lcard__status" aria-live="polite">
@@ -178,13 +179,28 @@ export function LoyaltyCard() {
           {card.member ? (
             <>
               <span className="lcard__code">{card.code}</span>
-              {card.totalSpend ? <span>{inr(card.totalSpend)} spent so far</span> : null}
             </>
           ) : (
             <span>Scratch card: {card.reward}</span>
           )}
         </div>
       </div>
+
+      {card.member ? (
+        <dl className="lstats">
+          <div>
+            <dt>Cards completed</dt>
+            <dd>
+              <span className="lstats__stack" aria-hidden="true" style={{ width: 20 + Math.max(0, Math.min(card.cardsCompleted ?? 0, 5) - 1) * 6 }}>
+                {Array.from({ length: Math.min(card.cardsCompleted ?? 0, 5) }, (_, i) => <i key={i} style={{ transform: `translateX(${i * 6}px) rotate(${i * 4 - 6}deg)` }} />)}
+              </span>
+              {card.cardsCompleted ?? 0}
+            </dd>
+          </div>
+          <div><dt>Gifts to open</dt><dd>{gifts}</dd></div>
+          <div><dt>Rewards used</dt><dd>{card.rewardsRedeemed ?? 0}</dd></div>
+        </dl>
+      ) : null}
 
       {rewards > 0 ? (
         <ul className="lcard__rewards">

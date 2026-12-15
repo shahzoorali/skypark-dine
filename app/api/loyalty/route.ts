@@ -49,7 +49,7 @@ export async function GET() {
 
 /**
  * { action: 'join' }             — guest joins (this is also their consent to a profile)
- * { action: 'demo-spend', amount } — DEMO ONLY: adds a pretend bill (needs LOYALTY_DEMO=on; never when ordering is live)
+ * { action: 'demo-spend', amount } — DEMO ONLY: adds a pretend bill (on unless LOYALTY_DEMO=off; never when ordering is live)
  * { action: 'scratch' }          — guest opens an unlocked gift, revealing a reward
  * { action: 'redeem', pin }      — staff marks a reward as used
  *

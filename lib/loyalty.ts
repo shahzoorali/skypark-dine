@@ -46,15 +46,20 @@ export function cardView(profile: GuestProfile) {
     spend: Math.floor((card.spendPaise ?? 0) / 100),
     totalSpend: Math.floor((card.totalSpendPaise ?? 0) / 100),
     giftsToOpen: card.giftsToOpen ?? 0,
+    /** Full cards (every ₹5,000) completed so far. */
+    cardsCompleted: Math.floor((card.totalSpendPaise ?? 0) / giftThresholdPaise),
     rewardsAvailable: card.rewardsAvailable,
     rewardsRedeemed: card.rewardsRedeemed,
     joinedAt: card.joinedAt,
   };
 }
 
-/** Demo-only bill tester: off unless LOYALTY_DEMO=on, and never when ordering is live. */
+/**
+ * Demo-only bill tester: on by default for this demo build. Turn it off with
+ * LOYALTY_DEMO=off; it is never available once ordering is live.
+ */
 export function demoEnabled(): boolean {
-  return process.env.LOYALTY_DEMO === 'on' && process.env.ORDERING_MODE !== 'live';
+  return process.env.LOYALTY_DEMO !== 'off' && process.env.ORDERING_MODE !== 'live';
 }
 
 export function rules() {
