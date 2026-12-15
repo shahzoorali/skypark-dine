@@ -21,10 +21,11 @@ export const STATION = {
 };
 
 type Status = 'idle' | 'connecting' | 'live' | 'error';
-type State = { status: Status; bannerInView: boolean };
+type Now = { artist: string; track: string; genre: string | null; art: string | null; release: string | null };
+type State = { status: Status; bannerInView: boolean; now: Now | null };
 // Start "in view" so the homepage renders with the bar tucked away (server and
 // first client paint agree); the banner's observer corrects it right after.
-let state: State = { status: 'idle', bannerInView: true };
+let state: State = { status: 'idle', bannerInView: true, now: null };
 const listeners = new Set<() => void>();
 const set = (next: Partial<State>) => {
   state = { ...state, ...next };
@@ -55,20 +56,61 @@ function player(): HTMLAudioElement {
   return a;
 }
 
+/* ── Now playing, via our cached /api/radio/now ── */
+
+let pollTimer: ReturnType<typeof setTimeout> | null = null;
+let pollUsers = 0;
+
+async function refreshNow() {
+  try {
+    const res = await fetch('/api/radio/now', { cache: 'no-store' });
+    const { now } = (await res.json()) as { now: Now | null };
+    const same = now && state.now && now.artist === state.now.artist && now.track === state.now.track && now.art === state.now.art;
+    if (!same) { set({ now }); syncMediaSession(); }
+  } catch { /* keep the last song */ }
+}
+
+function schedulePoll() {
+  if (pollTimer) clearTimeout(pollTimer);
+  if (pollUsers === 0) { pollTimer = null; return; }
+  // Every 15s while playing; once a minute when only showing the card.
+  const wait = state.status === 'live' || state.status === 'connecting' ? 15_000 : 60_000;
+  pollTimer = setTimeout(async () => {
+    if (document.visibilityState === 'visible' || state.status !== 'idle') await refreshNow();
+    schedulePoll();
+  }, wait);
+}
+
+function usePollNow() {
+  useEffect(() => {
+    pollUsers++;
+    if (pollUsers === 1) { void refreshNow(); schedulePoll(); }
+    return () => { pollUsers--; if (pollUsers === 0) schedulePoll(); };
+  }, []);
+}
+
+function syncMediaSession() {
+  if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || state.status === 'idle') return;
+  const n = state.now;
+  navigator.mediaSession.metadata = new MediaMetadata({
+    title: n ? n.track : STATION.title,
+    artist: n ? n.artist : 'ravist intelligence',
+    album: n?.release ?? 'Skypark Radio · ravist',
+    artwork: n?.art
+      ? [{ src: n.art, sizes: '1000x1000', type: 'image/jpeg' }]
+      : [{ src: STATION.cover, sizes: '600x600', type: 'image/svg+xml' }],
+  });
+}
+
 function start() {
   const a = player();
   set({ status: 'connecting' });
   // A fresh URL joins the live edge instead of resuming a stale buffer.
   a.src = `${STATION.stream}?t=${Date.now()}`;
   a.play().catch(() => set({ status: 'error' }));
-  if ('mediaSession' in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: STATION.title,
-      artist: 'ravist intelligence',
-      album: 'Skypark Radio',
-      artwork: [{ src: STATION.cover, sizes: '600x600', type: 'image/svg+xml' }],
-    });
-  }
+  syncMediaSession();
+  // Fresh song info right away, then poll at the faster playing rate.
+  void refreshNow().then(schedulePoll);
 }
 
 function stop() {
@@ -83,7 +125,15 @@ function stop() {
 function useRadio() {
   const s = useSyncExternalStore(subscribe, () => state, () => SERVER);
   const on = s.status === 'connecting' || s.status === 'live';
-  return { ...s, on, toggle: () => (on ? stop() : start()) };
+  const n = s.now;
+  return {
+    ...s,
+    on,
+    toggle: () => (on ? stop() : start()),
+    title: n ? n.track : STATION.title,
+    by: n ? [n.artist, n.genre].filter(Boolean).join(' · ') : STATION.by,
+    cover: n?.art ?? STATION.cover,
+  };
 }
 
 const label = (status: Status) =>
@@ -113,8 +163,9 @@ function PlayIcon({ status }: { status: Status }) {
 
 /** Slim bar pinned to the top of every page. */
 export function RadioBar() {
-  const { status, on, toggle, bannerInView } = useRadio();
+  const { status, on, toggle, bannerInView, title, by, cover } = useRadio();
   const pathname = usePathname();
+  usePollNow();
   // Staff and owner screens don't get the guest radio; headers there sit at the top.
   if (pathname?.startsWith('/owner')) return <style>{':root{--radio-h:0px}'}</style>;
   // Homepage: the bar floats over the page and slides in once the banner is
@@ -133,11 +184,11 @@ export function RadioBar() {
       >
         <div className="radio__inner">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="radio__thumb" src={STATION.cover} alt="" width={36} height={36} />
+          <img className="radio__thumb" src={cover} alt="" width={36} height={36} referrerPolicy="no-referrer" />
           <span className="radio__info">
-            <span className="radio__title">{STATION.title}</span>
+            <span className="radio__title">{title}</span>
             <span className="radio__sub" aria-live="polite">
-              <Brand /> <span aria-hidden="true">·</span> {label(status) || STATION.by}
+              <Brand /> <span aria-hidden="true">·</span> {status === 'live' ? by : label(status) || by}
             </span>
           </span>
           <Eq on={status === 'live'} />
@@ -152,7 +203,7 @@ export function RadioBar() {
 
 /** Big banner at the top of the homepage: station cover as the image. */
 export function RadioBanner() {
-  const { status, on, toggle } = useRadio();
+  const { status, on, toggle, title, by, cover, now } = useRadio();
   const ref = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -166,10 +217,11 @@ export function RadioBanner() {
 
   return (
     <section ref={ref} className={`rbanner${status === 'live' ? ' rbanner--on' : ''}`} aria-label="Skypark Radio">
-      <div className="rbanner__bg is-current" style={{ backgroundImage: `url(${STATION.cover})` }} aria-hidden="true" />
+      {/* key: a new song mounts a new layer, which fades in over the old one */}
+      <div key={cover} className="rbanner__bg is-current" style={{ backgroundImage: `url("${cover}")` }} aria-hidden="true" />
       <div className="rbanner__cover">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={STATION.cover} alt={`${STATION.title} cover`} width={600} height={600} />
+        <img key={cover} src={cover} alt={now ? `${now.track} by ${now.artist}, cover` : `${STATION.title} cover`} width={600} height={600} referrerPolicy="no-referrer" />
       </div>
       <div className="rbanner__body">
         <div className="rbanner__top">
@@ -178,10 +230,10 @@ export function RadioBanner() {
           </span>
         </div>
         <div className="rbanner__text">
-          <p className="rbanner__title">{STATION.title}</p>
-          <p className="rbanner__by">{STATION.by} · <Brand height={9} /></p>
+          <p className="rbanner__title">{title}</p>
+          <p className="rbanner__by">{by} · <Brand height={9} /></p>
           <p className="rbanner__note">
-            {status === 'error' ? 'Couldn’t reach the stream. Tap play to try again.' : 'Live from stream.ravist.in'}
+            {status === 'error' ? 'Couldn’t reach the stream. Tap play to try again.' : now ? `Now on Ravist Radio${now.release ? ` · ${now.release}` : ''}` : 'Live from stream.ravist.in'}
           </p>
         </div>
         <div className="rbanner__controls">
