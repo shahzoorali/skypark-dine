@@ -1501,7 +1501,9 @@ a.card:active { transform: scale(0.985); }
 
 /* ── Homepage radio banner (replaces the hero photo) ── */
 .rbanner { position: relative; isolation: isolate; overflow: clip; margin: var(--space-3) var(--space-4) var(--space-4); padding: 16px; border-radius: 20px; display: grid; gap: 14px; color: #fff; box-shadow: 0 16px 40px rgba(0, 0, 0, .45); }
-.rbanner__bg { position: absolute; inset: -40px; z-index: -1; background: center / cover; filter: blur(36px) saturate(1.4) brightness(.55); transform: scale(1.1); transition: background-image .5s ease; }
+.rbanner__bg { position: absolute; inset: -40px; z-index: -1; background: center / cover; filter: blur(36px) saturate(1.4) brightness(.55); transform: scale(1.1); opacity: 0; transition: opacity .6s ease; }
+.rbanner__bg.is-current { opacity: 1; }
+.rbanner__note { margin: 6px 0 0; font-size: 11px; letter-spacing: .04em; color: rgba(255, 255, 255, .55); }
 .rbanner__top { display: flex; justify-content: space-between; align-items: center; }
 .rbanner__top .radio__brand { color: rgba(255, 255, 255, .8); }
 .rbanner__top .radio__brand img { height: 12px; }
@@ -1521,3 +1523,9 @@ a.card:active { transform: scale(0.985); }
 .rbanner__play { width: 60px; height: 60px; flex: none; border: 0; border-radius: 50%; background: var(--skypark-orange); color: #fff; font-size: 20px; cursor: pointer; box-shadow: 0 6px 18px rgba(243, 112, 33, .45); }
 .rbanner__next { flex: 1; height: 48px; border-radius: var(--radius-pill); border: 1px solid rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .08); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .rbanner__cover img, .rbanner--on .rbanner__cover img { animation: none; } }
+
+/* Homepage: the top bar floats and slides in/out instead of taking space. */
+.radio--float { position: fixed; left: 0; right: 0; top: 0; transition: transform .25s ease, opacity .25s ease; }
+.radio--away { transform: translateY(-100%); opacity: 0; pointer-events: none; }
+.header { transition: top .25s ease; }
+@media (prefers-reduced-motion: reduce) { .radio--float, .header { transition: none; } }
