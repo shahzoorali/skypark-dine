@@ -19,7 +19,10 @@ export function MerchRail({ items }: { items: MerchItem[] }) {
       <div className="home__section-head">
         <h2 id="merch-title" className="home__h2">Merchandise</h2>
         <span className="community__tag">
-          <a href={SHOP} target="_blank" rel="noopener noreferrer">via allthatshop.in ↗</a>
+          <a href={SHOP} target="_blank" rel="noopener noreferrer" aria-label="Shop at All That (allthatshop.in)">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="merch__logo" src="/brand/allthat.svg" alt="All That" height={28} width={39} />
+          </a>
         </span>
       </div>
       {families.length > 1 ? (
