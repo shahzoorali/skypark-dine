@@ -6,7 +6,6 @@ import { ConsentNotice, ForYou, PrivacyControl } from '@/components/Guest';
 import { LoyaltyTeaser } from '@/components/Loyalty';
 import { waiterDishes } from '@/lib/waiter';
 import { categoryTiles, withQuery } from '@/lib/categories';
-import { FoodIcon } from '@/components/FoodIcons';
 import { CategoryIcon } from '@/components/CategoryIcons';
 import { ShortsRail, ShoutoutWall } from '@/components/Community';
 import { RadioBanner } from '@/components/Radio';
@@ -14,6 +13,8 @@ import { EventsSection } from '@/components/EventsSection';
 import { MerchSection } from '@/components/MerchSection';
 import { Suspense } from 'react';
 import { ServicesTeaser } from '@/components/Services';
+import { HomeSearch, type SearchDish } from '@/components/HomeSearch';
+import { itemPhoto, slugify } from '@/lib/photos';
 
 // The menu changes when the kitchen changes it; the adapter holds the cache.
 export const dynamic = 'force-dynamic';
@@ -31,6 +32,19 @@ export default async function HomePage({
   const menu = await getMenu({ tableNo: table });
   const tiles = categoryTiles(menu);
   const keep = { table, ar };
+  const searchDishes: SearchDish[] = menu.categories.flatMap(category =>
+    category.items.map(item => ({
+      name: item.name,
+      slug: slugify(item.name),
+      section: category.name,
+      description: item.description,
+      price: item.price,
+      fromPrice: item.fromPrice,
+      diet: item.diet,
+      photo: itemPhoto(item, menu.source) ?? undefined,
+      inStock: item.inStock,
+    })),
+  );
 
   return (
     <main className="app home">
@@ -38,14 +52,7 @@ export default async function HomePage({
 
       <RadioBanner />
 
-      <form action="/menu" className="home__search">
-        {table ? <input type="hidden" name="table" value={table} /> : null}
-        <label className="search">
-          <span className="sr-only">Search the menu</span>
-          <FoodIcon name="search" size={22} />
-          <input type="search" name="q" placeholder="Search dishes" enterKeyHint="search" />
-        </label>
-      </form>
+      <HomeSearch dishes={searchDishes} table={table} />
 
       <ConsentNotice />
       <ForYou table={table} />
