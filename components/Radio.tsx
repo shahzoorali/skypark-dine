@@ -42,9 +42,17 @@ function player(): HTMLAudioElement {
   if (audio) return audio;
   const a = new Audio();
   a.preload = 'none';
-  a.addEventListener('playing', () => set({ status: 'live' }));
-  a.addEventListener('waiting', () => { if (state.status !== 'idle') set({ status: 'connecting' }); });
-  a.addEventListener('error', () => { if (state.status !== 'idle') set({ status: 'error' }); });
+  a.addEventListener('playing', () => {
+    if (stallTimer) clearTimeout(stallTimer);
+    if (state.status !== 'idle') set({ status: 'live' });
+  });
+  a.addEventListener('waiting', () => {
+    if (state.status === 'idle' || state.status === 'error') return;
+    set({ status: 'connecting' });
+    watchStall();
+  });
+  // Ignored once stopped: dropping the src on Stop fires an error of its own.
+  a.addEventListener('error', () => { if (state.status === 'connecting' || state.status === 'live') fail(); });
   // Stopped from outside (headphones unplugged, lock screen, another app).
   a.addEventListener('pause', () => { if (state.status !== 'idle') stop(); });
   audio = a;
@@ -56,37 +64,55 @@ function player(): HTMLAudioElement {
   return a;
 }
 
-/* ── Now playing, via our cached /api/radio/now ── */
+/* ── Now playing, via our cached /api/radio/now — only while the radio is on ── */
 
+const POLL_MS = 15_000;
+const STALL_MS = 20_000;
 let pollTimer: ReturnType<typeof setTimeout> | null = null;
-let pollUsers = 0;
+let stallTimer: ReturnType<typeof setTimeout> | null = null;
+// Bumped on every start/stop, so a reply that lands after Stop is ignored.
+let session = 0;
 
-async function refreshNow() {
+async function refreshNow(id: number) {
   try {
     const res = await fetch('/api/radio/now', { cache: 'no-store' });
+    if (!res.ok) return;
     const { now } = (await res.json()) as { now: Now | null };
-    const same = now && state.now && now.artist === state.now.artist && now.track === state.now.track && now.art === state.now.art;
+    if (id !== session) return;
+    const prev = state.now;
+    const same = now === prev || (!!now && !!prev && now.artist === prev.artist && now.track === prev.track && now.art === prev.art);
     if (!same) { set({ now }); syncMediaSession(); }
   } catch { /* keep the last song */ }
 }
 
-function schedulePoll() {
-  if (pollTimer) clearTimeout(pollTimer);
-  if (pollUsers === 0) { pollTimer = null; return; }
-  // Every 15s while playing; once a minute when only showing the card.
-  const wait = state.status === 'live' || state.status === 'connecting' ? 15_000 : 60_000;
-  pollTimer = setTimeout(async () => {
-    if (document.visibilityState === 'visible' || state.status !== 'idle') await refreshNow();
-    schedulePoll();
-  }, wait);
+function startPolling(id: number) {
+  stopPolling();
+  const tick = async () => {
+    await refreshNow(id);
+    if (id === session) pollTimer = setTimeout(tick, POLL_MS);
+  };
+  void tick();
 }
 
-function usePollNow() {
-  useEffect(() => {
-    pollUsers++;
-    if (pollUsers === 1) { void refreshNow(); schedulePoll(); }
-    return () => { pollUsers--; if (pollUsers === 0) schedulePoll(); };
-  }, []);
+function stopPolling() {
+  if (pollTimer) clearTimeout(pollTimer);
+  pollTimer = null;
+}
+
+// A stream that stops delivering would otherwise spin on "Connecting…" forever.
+function watchStall() {
+  if (stallTimer) clearTimeout(stallTimer);
+  stallTimer = setTimeout(() => {
+    if (state.status === 'connecting') fail();
+  }, STALL_MS);
+}
+
+function fail() {
+  session++;
+  stopPolling();
+  if (stallTimer) clearTimeout(stallTimer);
+  set({ status: 'error', now: null });
+  if (audio) { audio.removeAttribute('src'); audio.load(); }
 }
 
 function syncMediaSession() {
@@ -104,17 +130,24 @@ function syncMediaSession() {
 
 function start() {
   const a = player();
+  const id = ++session;
   set({ status: 'connecting' });
+  watchStall();
   // A fresh URL joins the live edge instead of resuming a stale buffer.
   a.src = `${STATION.stream}?t=${Date.now()}`;
-  a.play().catch(() => set({ status: 'error' }));
+  // Tapping Stop while connecting rejects play() — that's not a failure.
+  a.play().catch(() => { if (id === session) fail(); });
   syncMediaSession();
-  // Fresh song info right away, then poll at the faster playing rate.
-  void refreshNow().then(schedulePoll);
+  startPolling(id);
 }
 
 function stop() {
-  set({ status: 'idle' });
+  session++;
+  stopPolling();
+  if (stallTimer) clearTimeout(stallTimer);
+  // Stopped: back to the station card, so no stale song is shown.
+  set({ status: 'idle', now: null });
+  if ('mediaSession' in navigator) navigator.mediaSession.metadata = null;
   if (!audio) return;
   audio.pause();
   // Drop the connection so a paused live stream doesn't keep using data.
@@ -165,7 +198,6 @@ function PlayIcon({ status }: { status: Status }) {
 export function RadioBar() {
   const { status, on, toggle, bannerInView, title, by, cover } = useRadio();
   const pathname = usePathname();
-  usePollNow();
   // Staff and owner screens don't get the guest radio; headers there sit at the top.
   if (pathname?.startsWith('/owner')) return <style>{':root{--radio-h:0px}'}</style>;
   // Homepage: the bar floats over the page and slides in once the banner is

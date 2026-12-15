@@ -11,6 +11,7 @@ const UPSTREAM = 'https://api.ravist.in/api/radio/metadata';
 const TTL = 10_000;
 
 let cached: { at: number; data: NowPlaying | null } | null = null;
+let lastGood: { at: number; data: NowPlaying } | null = null;
 let inflight: Promise<NowPlaying | null> | null = null;
 
 const str = (v: unknown, max = 120) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
@@ -41,8 +42,9 @@ export async function GET() {
   if (!cached || now - cached.at > TTL) {
     inflight ??= load().finally(() => { inflight = null; });
     const data = await inflight;
-    // Keep showing the last song for a while if ravist blips.
-    cached = { at: Date.now(), data: data ?? (cached && now - cached.at < 60_000 ? cached.data : null) };
+    if (data) lastGood = { at: Date.now(), data };
+    // Keep showing the last good song for up to a minute if ravist blips.
+    cached = { at: Date.now(), data: data ?? (lastGood && Date.now() - lastGood.at < 60_000 ? lastGood.data : null) };
   }
   return Response.json({ now: cached.data }, { headers: { 'Cache-Control': 'no-store' } });
 }
