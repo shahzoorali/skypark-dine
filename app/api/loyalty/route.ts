@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers';
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import {
   CONSENT_COOKIE, GUEST_COOKIE, type GuestProfile, type LoyaltyCard,
   guestStore, newProfile,
@@ -13,6 +13,17 @@ const YEAR = 60 * 60 * 24 * 365;
 // Wrong-PIN lockout per card (per instance): 5 tries per 15 minutes.
 const failures = new Map<string, number[]>();
 const LOCK_WINDOW_MS = 15 * 60 * 1000;
+
+type Outcome = { error: string; status: number } | { card: ReturnType<typeof view> };
+
+/** Applies a loyalty change atomically; the check and the change see the same data. */
+async function change(id: string, fn: (card: LoyaltyCard, profile: GuestProfile) => Outcome): Promise<Response> {
+  const outcome = await guestStore.update<Outcome>(id, profile =>
+    profile.loyalty ? fn(profile.loyalty, profile) : { error: 'Join the loyalty card first.', status: 400 });
+  if (!outcome) return Response.json({ error: 'Join the loyalty card first.' }, { status: 400 });
+  if ('error' in outcome) return Response.json({ error: outcome.error }, { status: outcome.status });
+  return Response.json(outcome.card);
+}
 
 async function load(): Promise<GuestProfile | undefined> {
   const jar = await cookies();
@@ -38,7 +49,7 @@ export async function GET() {
 
 /**
  * { action: 'join' }             — guest joins (this is also their consent to a profile)
- * { action: 'demo-spend', amount } — DEMO ONLY: adds a pretend bill (off when ordering is live)
+ * { action: 'demo-spend', amount } — DEMO ONLY: adds a pretend bill (needs LOYALTY_DEMO=on; never when ordering is live)
  * { action: 'scratch' }          — guest opens an unlocked gift, revealing a reward
  * { action: 'redeem', pin }      — staff marks a reward as used
  *
@@ -54,39 +65,47 @@ export async function POST(request: Request) {
   const jar = await cookies();
 
   if (body.action === 'join') {
-    let profile = await load();
-    if (!profile) {
-      profile = newProfile();
-      jar.set(GUEST_COOKIE, profile.id, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: YEAR, path: '/' });
-    }
+    const existing = await load();
     // Joining the card means agreeing to us keeping a profile on this phone.
     jar.set(CONSENT_COOKIE, 'yes', { sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: YEAR, path: '/' });
-    profile.loyalty ??= newCard();
-    await guestStore.save(profile);
-    return Response.json(view(profile));
+    if (!existing) {
+      const created = newProfile();
+      created.loyalty = newCard();
+      await guestStore.save(created);
+      jar.set(GUEST_COOKIE, created.id, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: YEAR, path: '/' });
+      return Response.json(view(created));
+    }
+    const card = await guestStore.update(existing.id, profile => {
+      profile.loyalty ??= newCard();
+      return view(profile);
+    });
+    return Response.json(card);
   }
+
+  const id = (await cookies()).get(GUEST_COOKIE)?.value;
+  if (!id) return Response.json({ error: 'Join the loyalty card first.' }, { status: 400 });
 
   if (body.action === 'demo-spend') {
     if (!demoEnabled()) return Response.json({ error: 'Not available.' }, { status: 404 });
-    const profile = await load();
-    if (!profile?.loyalty) return Response.json({ error: 'Join the loyalty card first.' }, { status: 400 });
     const rupees = Number((body as { amount?: unknown }).amount);
     if (!(rupees >= 1 && rupees <= 50000)) return Response.json({ error: 'Enter a bill between ₹1 and ₹50,000.' }, { status: 400 });
-    addSpend(profile.loyalty, Math.round(rupees * 100), `demo-${Date.now()}`);
-    await guestStore.save(profile);
-    return Response.json(view(profile));
+    const ref = `demo-${randomUUID()}`;
+    return change(id, (card, profile) => {
+      addSpend(card, Math.round(rupees * 100), ref);
+      return { card: view(profile) };
+    });
   }
 
   if (body.action === 'scratch') {
-    const profile = await load();
-    if (!profile?.loyalty) return Response.json({ error: 'Join the loyalty card first.' }, { status: 400 });
-    const card = profile.loyalty;
-    if ((card.giftsToOpen ?? 0) < 1) return Response.json({ error: 'No gift to open yet.' }, { status: 409 });
-    card.giftsToOpen = (card.giftsToOpen ?? 0) - 1;
-    card.rewardsAvailable += 1;
-    card.history.push({ type: 'scratch', at: new Date().toISOString() });
-    await guestStore.save(profile);
-    return Response.json(view(profile));
+    const at = new Date().toISOString();
+    return change(id, (card, profile) => {
+      if ((card.giftsToOpen ?? 0) < 1) return { error: 'No gift to open yet.', status: 409 };
+      card.giftsToOpen = (card.giftsToOpen ?? 0) - 1;
+      card.rewardsAvailable += 1;
+      card.history.push({ type: 'scratch', at });
+      card.history = card.history.slice(-200);
+      return { card: view(profile) };
+    });
   }
 
   if (body.action !== 'redeem') {
@@ -96,28 +115,24 @@ export async function POST(request: Request) {
     return Response.json({ error: 'Staff PIN is not set up yet.' }, { status: 503 });
   }
 
-  const profile = await load();
-  if (!profile?.loyalty) return Response.json({ error: 'Join the loyalty card first.' }, { status: 400 });
-
   const now = Date.now();
-  const recent = (failures.get(profile.id) ?? []).filter(t => now - t < LOCK_WINDOW_MS);
+  const recent = (failures.get(id) ?? []).filter(t => now - t < LOCK_WINDOW_MS);
   if (recent.length >= 5) {
     return Response.json({ error: 'Too many wrong PINs. Try again in 15 minutes.' }, { status: 429 });
   }
   if (!pinMatches(body.pin)) {
-    failures.set(profile.id, [...recent, now]);
+    failures.set(id, [...recent, now]);
     return Response.json({ error: 'Wrong staff PIN.' }, { status: 403 });
   }
-  failures.delete(profile.id);
+  failures.delete(id);
 
-  const card: LoyaltyCard = profile.loyalty;
   const at = new Date(now).toISOString();
-
-  if (card.rewardsAvailable < 1) return Response.json({ error: 'No reward to redeem yet.' }, { status: 409 });
-  card.rewardsAvailable -= 1;
-  card.rewardsRedeemed += 1;
-  card.history.push({ type: 'redeem', at });
-  card.history = card.history.slice(-200);
-  await guestStore.save(profile);
-  return Response.json(view(profile));
+  return change(id, (card, profile) => {
+    if (card.rewardsAvailable < 1) return { error: 'No reward to redeem yet.', status: 409 };
+    card.rewardsAvailable -= 1;
+    card.rewardsRedeemed += 1;
+    card.history.push({ type: 'redeem', at });
+    card.history = card.history.slice(-200);
+    return { card: view(profile) };
+  });
 }

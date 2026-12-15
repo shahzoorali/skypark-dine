@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import type { SessionView } from '@/lib/orders/types';
 import { FoodIcon } from '@/components/FoodIcons';
 import { RateDishes } from '@/components/Guest';
+import { JoinBeforePayHint } from '@/components/Loyalty';
 
 /* ── Cart: one per table, kept in localStorage so a reload keeps it ── */
 
@@ -513,6 +514,7 @@ export function OrderBar({ table }: { table?: string }) {
                           </div>
                           <span className="split__label">{split === 1 ? 'person' : `people · ${rupees(Math.ceil(totalPaise / split) / 100)} each`}</span>
                         </div>
+                        <JoinBeforePayHint />
                         <button type="button" className="waiter__btn order__send" onClick={() => pay(sharePaise)} disabled={busy}>
                           {busy ? 'Opening payment…' : split > 1 && sharePaise < leftPaise ? `Pay my share · ${rupees(sharePaise / 100)}` : `Pay ${rupees(leftPaise / 100)}`}
                         </button>

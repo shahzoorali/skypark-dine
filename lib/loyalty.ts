@@ -29,10 +29,9 @@ export function addSpend(card: LoyaltyCard, paise: number, ref?: string): number
 export async function creditPayment(guestId: string | undefined, paise: number, ref: string): Promise<void> {
   if (!guestId) return;
   try {
-    const profile = await guestStore.get(guestId);
-    if (!profile?.loyalty) return;
-    addSpend(profile.loyalty, paise, ref);
-    await guestStore.save(profile);
+    await guestStore.update(guestId, profile => {
+      if (profile.loyalty) addSpend(profile.loyalty, paise, ref);
+    });
   } catch (error) {
     console.error('[loyalty] could not credit payment', ref, error);
   }
@@ -53,9 +52,9 @@ export function cardView(profile: GuestProfile) {
   };
 }
 
-/** Demo-only bill tester: on unless ordering is live or LOYALTY_DEMO=off. */
+/** Demo-only bill tester: off unless LOYALTY_DEMO=on, and never when ordering is live. */
 export function demoEnabled(): boolean {
-  return process.env.ORDERING_MODE !== 'live' && process.env.LOYALTY_DEMO !== 'off';
+  return process.env.LOYALTY_DEMO === 'on' && process.env.ORDERING_MODE !== 'live';
 }
 
 export function rules() {

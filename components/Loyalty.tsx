@@ -76,6 +76,21 @@ export function LoyaltyTeaser() {
   );
 }
 
+/** On the pay screen: payments only count for members, so nudge before paying. */
+export function JoinBeforePayHint() {
+  const { card } = useCard();
+  if (!card || card.member) return null;
+  return (
+    <p className="order__fine loyalty-hint">
+      <FoodIcon name="hotDrink" size={18} />
+      <span>
+        Join our free loyalty card <strong>before you pay</strong>: every ₹{card.cupValue.toLocaleString('en-IN')} fills a cup toward a gift.{' '}
+        <Link href="/loyalty">Get my card</Link>
+      </span>
+    </p>
+  );
+}
+
 /** The full card, on /loyalty. */
 export function LoyaltyCard() {
   const { card, setCard } = useCard();
@@ -294,7 +309,7 @@ function ScratchCard({ amount, onReveal, onClose }: { amount: number; onReveal: 
     const { width, height } = canvas.getBoundingClientRect();
     canvas.width = width * ratio;
     canvas.height = height * ratio;
-    const ctx = canvas.getContext('2d')!;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
     ctx.scale(ratio, ratio);
     const foil = ctx.createLinearGradient(0, 0, width, height);
     foil.addColorStop(0, '#d4a847');
@@ -311,9 +326,14 @@ function ScratchCard({ amount, onReveal, onClose }: { amount: number; onReveal: 
   async function reveal() {
     if (state !== 'idle') return;
     setState('saving');
-    const canvas = canvasRef.current;
-    if (canvas) canvas.style.opacity = '0';
-    setState((await onReveal()) ? 'revealed' : 'error');
+    // Reveal only once the server has recorded it.
+    if (await onReveal()) {
+      const canvas = canvasRef.current;
+      if (canvas) canvas.style.opacity = '0';
+      setState('revealed');
+    } else {
+      setState('error');
+    }
   }
 
   function scratch(event: React.PointerEvent<HTMLCanvasElement>) {
@@ -334,8 +354,14 @@ function ScratchCard({ amount, onReveal, onClose }: { amount: number; onReveal: 
         <p className="scratch__title">{state === 'revealed' ? 'You won!' : 'Your Skypark gift'}</p>
         <div className="scratch__card">
           <div className="scratch__prize">
-            <span className="scratch__amount">₹{amount.toLocaleString('en-IN')}</span>
-            <span>off your bill</span>
+            {state === 'error' ? (
+              <span>Something went wrong.<br />Your gift is still safe — try again.</span>
+            ) : (
+              <>
+                <span className="scratch__amount">₹{amount.toLocaleString('en-IN')}</span>
+                <span>off your bill</span>
+              </>
+            )}
           </div>
           <canvas
             ref={canvasRef}
@@ -350,7 +376,7 @@ function ScratchCard({ amount, onReveal, onClose }: { amount: number; onReveal: 
           {state === 'revealed'
             ? 'Added to your card. It never expires — show it to our staff when you pay.'
             : state === 'error'
-              ? 'We could not save that. Close and try again.'
+              ? 'We could not open your gift. Close and try again.'
               : 'Rub the gold foil with your finger.'}
         </p>
         {state === 'idle' ? (

@@ -9,8 +9,9 @@ import { waiterDishes } from '@/lib/waiter';
 import { categoryTiles, withQuery } from '@/lib/categories';
 import { FoodIcon } from '@/components/FoodIcons';
 import { CategoryIcon } from '@/components/CategoryIcons';
-import { EventsRail, ShortsRail, ShoutoutWall } from '@/components/Community';
-import { getEvents } from '@/lib/events';
+import { ShortsRail, ShoutoutWall } from '@/components/Community';
+import { EventsSection } from '@/components/EventsSection';
+import { Suspense } from 'react';
 import { ServicesTeaser } from '@/components/Services';
 
 // The menu changes when the kitchen changes it; the adapter holds the cache.
@@ -26,7 +27,7 @@ export default async function HomePage({
   searchParams: Promise<{ table?: string; ar?: string }>;
 }) {
   const { table, ar } = await searchParams;
-  const [menu, events] = await Promise.all([getMenu({ tableNo: table }), getEvents()]);
+  const menu = await getMenu({ tableNo: table });
   const tiles = categoryTiles(menu);
   const keep = { table, ar };
 
@@ -82,7 +83,9 @@ export default async function HomePage({
         </ul>
       </section>
 
-      <EventsRail events={events.events} live={events.live} />
+      <Suspense fallback={null}>
+        <EventsSection />
+      </Suspense>
       <ShortsRail />
       <ShoutoutWall />
 

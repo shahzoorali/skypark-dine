@@ -8,7 +8,8 @@
  *  - RadioPlayer: dummy player, no audio stream yet
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { usePathname } from 'next/navigation';
 import type { CafeEvent } from '@/lib/events';
 
 /* ── Events ── */
@@ -126,6 +127,8 @@ export function ShoutoutWall() {
     return SEED.map((m, i) => ({ ...m, id: i, at: now - (SEED.length - i) * 4 * 60e3 }));
   });
   const [text, setText] = useState('');
+  // Relative times depend on the clock: render them only in the browser.
+  const mounted = useSyncExternalStore(noop, () => true, () => false);
   const listRef = useRef<HTMLOListElement>(null);
   const nextId = useRef(100);
 
@@ -163,7 +166,7 @@ export function ShoutoutWall() {
             <li key={m.id} className={`shout__msg${m.mine ? ' shout__msg--mine' : ''}`}>
               <span className="shout__name">{m.name}</span>
               <span className="shout__text">{m.text}</span>
-              <time className="shout__time">{ago(m.at)}</time>
+              <time className="shout__time">{mounted ? ago(m.at) : null}</time>
             </li>
           ))}
         </ol>
@@ -184,6 +187,8 @@ export function ShoutoutWall() {
   );
 }
 
+const noop = () => () => {};
+
 function ago(at: number) {
   const m = Math.round((Date.now() - at) / 60e3);
   return m < 1 ? 'now' : `${m}m`;
@@ -200,7 +205,10 @@ const TRACKS = [
 export function RadioPlayer() {
   const [on, setOn] = useState(false);
   const [i, setI] = useState(0);
+  const pathname = usePathname();
   const track = TRACKS[i];
+  // Staff and owner screens don't get the guest radio; headers there sit at the top.
+  if (pathname?.startsWith('/owner')) return <style>{':root{--radio-h:0px}'}</style>;
   return (
     <div className="radio" role="region" aria-label="Skypark Radio by ravist intelligence (demo)">
       <div className="radio__inner">

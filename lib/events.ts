@@ -46,11 +46,34 @@ type RavistEvent = {
   isCancelled?: boolean;
 };
 
-export async function getEvents(): Promise<{ events: CafeEvent[]; live: boolean }> {
+type EventsResult = { events: CafeEvent[]; live: boolean };
+
+// The homepage is force-dynamic, which makes every fetch no-store, so the
+// fetch cache cannot help here. Keep our own per-server copy instead.
+const TTL_MS = 60 * 60 * 1000;
+const RETRY_MS = 5 * 60 * 1000;
+let cached: { at: number; ttl: number; value: EventsResult } | undefined;
+let inflight: Promise<EventsResult> | undefined;
+
+/** Upcoming events, cached for an hour; a failed refresh keeps the last good list. */
+export async function getEvents(): Promise<EventsResult> {
+  if (cached && Date.now() - cached.at < cached.ttl) return cached.value;
+  inflight ??= fetchEvents()
+    .then(value => {
+      // Don't let a failure replace a good list; retry sooner when we have nothing live.
+      if (value.live || !cached?.value.live) cached = { at: Date.now(), ttl: value.live ? TTL_MS : RETRY_MS, value };
+      else cached = { ...cached, at: Date.now(), ttl: RETRY_MS };
+      return cached.value;
+    })
+    .finally(() => { inflight = undefined; });
+  return inflight;
+}
+
+async function fetchEvents(): Promise<EventsResult> {
   try {
     const res = await fetch(SOURCE, {
       headers: { 'user-agent': 'Mozilla/5.0 (skypark-dine events placeholder)' },
-      next: { revalidate: 3600 },
+      cache: 'no-store',
       signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) throw new Error(`ravist ${res.status}`);

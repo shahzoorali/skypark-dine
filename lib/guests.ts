@@ -83,7 +83,14 @@ export interface GuestStore {
   get(id: string): Promise<GuestProfile | undefined>;
   /** Owner dashboard: every profile. */
   all(): Promise<GuestProfile[]>;
+  /** Saves a profile. Never overwrites a stored loyalty card: change cards with update(). */
   save(profile: GuestProfile): Promise<void>;
+  /**
+   * Changes one profile atomically (inside the store's versioned update), so
+   * concurrent saves cannot lose the change. Returns fn's result, or undefined
+   * if the profile does not exist.
+   */
+  update<R>(id: string, fn: (profile: GuestProfile) => R): Promise<R | undefined>;
   remove(id: string): Promise<void>;
 }
 
@@ -103,7 +110,17 @@ export const guestStore: GuestStore = {
     return Object.values(await readAll());
   },
   save(profile) {
-    return write(all => { all[profile.id] = profile; });
+    return write(all => {
+      // A profile read before a loyalty change must not roll that change back.
+      const stored = all[profile.id]?.loyalty;
+      all[profile.id] = stored ? { ...profile, loyalty: stored } : profile;
+    });
+  },
+  update(id, fn) {
+    return updateDoc<Record<string, GuestProfile>, ReturnType<typeof fn> | undefined>(DOC, () => ({}), all => {
+      const profile = all[id];
+      return profile ? fn(profile) : undefined;
+    });
   },
   remove(id) {
     return write(all => { delete all[id]; });
