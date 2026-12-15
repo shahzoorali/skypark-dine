@@ -11,6 +11,7 @@ import { CategoryIcon } from '@/components/CategoryIcons';
 import { ShortsRail, ShoutoutWall } from '@/components/Community';
 import { RadioBanner } from '@/components/Radio';
 import { EventsSection } from '@/components/EventsSection';
+import { MerchSection } from '@/components/MerchSection';
 import { Suspense } from 'react';
 import { ServicesTeaser } from '@/components/Services';
 
@@ -80,6 +81,9 @@ export default async function HomePage({
         <EventsSection />
       </Suspense>
       <ShortsRail />
+      <Suspense fallback={null}>
+        <MerchSection />
+      </Suspense>
       <ShoutoutWall />
 
       <ServicesTeaser />

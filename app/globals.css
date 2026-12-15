@@ -1637,3 +1637,16 @@ a.card:active { transform: scale(0.985); }
 .rbanner__bg.is-current { animation: rbanner-bg-in .8s ease both; }
 @keyframes rbanner-bg-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .rbanner__bg.is-current { animation: none; } }
+
+/* ── Merchandise (allthatshop.in) ── */
+.merch__filters { display: flex; gap: 6px; overflow-x: auto; margin: 0 calc(-1 * var(--space-4)) 10px; padding: 0 var(--space-4); scrollbar-width: none; }
+.merch__filters::-webkit-scrollbar { display: none; }
+.merch__filters button { flex: none; padding: 6px 12px; border-radius: var(--radius-pill); border: 1px solid rgba(245, 240, 232, .2); background: transparent; color: var(--fg-on-inverse-2); font: inherit; font-size: 13px; cursor: pointer; }
+.merch__filters button[aria-pressed="true"] { background: var(--skypark-orange); border-color: var(--skypark-orange); color: #fff; font-weight: 700; }
+.merch { width: 148px; }
+.merch__link { display: grid; gap: 4px; color: inherit; text-decoration: none; }
+.merch__media { position: relative; aspect-ratio: 1; border-radius: var(--radius-sm); overflow: hidden; background: #f4f1ec; }
+.merch__media img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.merch__badge { position: absolute; top: 6px; left: 6px; padding: 2px 8px; border-radius: var(--radius-pill); background: rgba(20, 20, 20, .8); color: #fff; font-size: 11px; font-weight: 700; }
+.merch__title { font-weight: 700; font-size: 14px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.merch__price { font-size: 13px; color: var(--skypark-orange); font-weight: 700; }
