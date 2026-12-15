@@ -1,5 +1,5 @@
 import { giftThresholdPaise, loyalty } from '@/config/loyalty';
-import { type GuestProfile, type LoyaltyCard, guestStore, memberCode } from '@/lib/guests';
+import { type CardPersonal, type GuestProfile, type LoyaltyCard, guestStore, memberCode } from '@/lib/guests';
 
 export function newCard(): LoyaltyCard {
   return { joinedAt: new Date().toISOString(), spendPaise: 0, totalSpendPaise: 0, giftsToOpen: 0, rewardsAvailable: 0, rewardsRedeemed: 0, history: [] };
@@ -48,6 +48,7 @@ export function cardView(profile: GuestProfile) {
     giftsToOpen: card.giftsToOpen ?? 0,
     /** Full cards (every ₹5,000) completed so far. */
     cardsCompleted: Math.floor((card.totalSpendPaise ?? 0) / giftThresholdPaise),
+    personal: card.personal ?? {},
     rewardsAvailable: card.rewardsAvailable,
     rewardsRedeemed: card.rewardsRedeemed,
     joinedAt: card.joinedAt,
@@ -71,4 +72,36 @@ export function rules() {
     rewardAmount: loyalty.scratchReward.amount,
     terms: [...loyalty.terms],
   };
+}
+
+/** Cleans what a guest typed for the back of their card; returns an error message or the clean details. */
+export function cleanPersonal(input: unknown): CardPersonal | string {
+  const raw = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+  const handle = (v: unknown) => text(v).replace(/^@/, '').replace(/^https?:\/\/(www\.)?[^/]+\/(in\/)?/i, '').replace(/\/+$/, '');
+  const out: CardPersonal = {};
+
+  const name = text(raw.name).replace(/\s+/g, ' ');
+  if (name.length > 40) return 'Please keep your name under 40 characters.';
+  if (name) out.name = name;
+
+  const birthday = text(raw.birthday);
+  if (birthday) {
+    const d = new Date(`${birthday}T00:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(birthday) || Number.isNaN(d.getTime()) || d.getTime() > Date.now() || d.getUTCFullYear() < 1900) {
+      return 'Please pick a valid birthday.';
+    }
+    out.birthday = birthday;
+  }
+
+  const ig = handle(raw.instagram);
+  if (ig && !/^[A-Za-z0-9._]{1,30}$/.test(ig)) return 'That Instagram handle doesn\u2019t look right.';
+  if (ig) out.instagram = ig;
+  const x = handle(raw.x);
+  if (x && !/^[A-Za-z0-9_]{1,15}$/.test(x)) return 'That X handle doesn\u2019t look right.';
+  if (x) out.x = x;
+  const li = handle(raw.linkedin);
+  if (li && !/^[A-Za-z0-9-]{3,100}$/.test(li)) return 'That LinkedIn profile doesn\u2019t look right.';
+  if (li) out.linkedin = li;
+  return out;
 }

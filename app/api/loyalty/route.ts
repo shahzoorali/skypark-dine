@@ -4,7 +4,7 @@ import {
   CONSENT_COOKIE, GUEST_COOKIE, type GuestProfile, type LoyaltyCard,
   guestStore, newProfile,
 } from '@/lib/guests';
-import { addSpend, cardView as view, demoEnabled, newCard, rules } from '@/lib/loyalty';
+import { addSpend, cardView as view, cleanPersonal, demoEnabled, newCard, rules } from '@/lib/loyalty';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,6 +50,7 @@ export async function GET() {
 /**
  * { action: 'join' }             — guest joins (this is also their consent to a profile)
  * { action: 'demo-spend', amount } — DEMO ONLY: adds a pretend bill (on unless LOYALTY_DEMO=off; never when ordering is live)
+ * { action: 'personal', personal } — guest saves the back of their card (name, birthday, socials)
  * { action: 'scratch' }          — guest opens an unlocked gift, revealing a reward
  * { action: 'redeem', pin }      — staff marks a reward as used
  *
@@ -92,6 +93,15 @@ export async function POST(request: Request) {
     const ref = `demo-${randomUUID()}`;
     return change(id, (card, profile) => {
       addSpend(card, Math.round(rupees * 100), ref);
+      return { card: view(profile) };
+    });
+  }
+
+  if (body.action === 'personal') {
+    const personal = cleanPersonal((body as { personal?: unknown }).personal);
+    if (typeof personal === 'string') return Response.json({ error: personal }, { status: 400 });
+    return change(id, (card, profile) => {
+      card.personal = personal;
       return { card: view(profile) };
     });
   }

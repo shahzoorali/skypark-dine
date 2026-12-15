@@ -68,10 +68,21 @@ export interface LoyaltyCard {
   totalSpendPaise?: number;
   /** Gifts unlocked but not yet scratched. */
   giftsToOpen?: number;
+  /** Back of the card: what the guest chose to share. The photo stays on the phone. */
+  personal?: CardPersonal;
   /** Rewards revealed (scratched) and not yet used. */
   rewardsAvailable: number;
   rewardsRedeemed: number;
   history: { type: 'stamp' | 'spend' | 'gift' | 'scratch' | 'reward' | 'redeem'; at: string; paise?: number; ref?: string }[];
+}
+
+export interface CardPersonal {
+  name?: string;
+  /** YYYY-MM-DD */
+  birthday?: string;
+  instagram?: string;
+  x?: string;
+  linkedin?: string;
 }
 
 /** Short, human-readable member number staff can read out (not the cookie id). */

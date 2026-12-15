@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { Wordmark } from '@/components/Wordmark';
 import { FoodIcon } from '@/components/FoodIcons';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 
 interface CardView {
   member: boolean;
@@ -20,9 +20,12 @@ interface CardView {
   totalSpend?: number;
   giftsToOpen?: number;
   cardsCompleted?: number;
+  personal?: Personal;
   rewardsAvailable?: number;
   rewardsRedeemed?: number;
 }
+
+interface Personal { name?: string; birthday?: string; instagram?: string; x?: string; linkedin?: string }
 
 const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 
@@ -99,12 +102,14 @@ export function LoyaltyCard() {
   const [busy, setBusy] = useState(false);
   const [staff, setStaff] = useState(false);
   const [scratching, setScratching] = useState(false);
+  const [flipped, setFlipped] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [pin, setPin] = useState('');
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string }>();
 
   if (!card) return <div className="lcard lcard--loading" aria-busy="true" />;
 
-  async function act(action: 'join' | 'scratch' | 'redeem' | 'demo-spend', extra?: Record<string, unknown>): Promise<boolean> {
+  async function act(action: 'join' | 'scratch' | 'redeem' | 'demo-spend' | 'personal', extra?: Record<string, unknown>): Promise<boolean> {
     setBusy(true);
     setMessage(undefined);
     try {
@@ -138,9 +143,11 @@ export function LoyaltyCard() {
 
   return (
     <>
-      <div className={`lcard${full ? ' lcard--ready' : ''}`}>
+      <div className={`lflip${flipped ? ' is-flipped' : ''}`}>
+      <div className="lflip__inner">
+      <div className={`lcard lflip__face${full ? ' lcard--ready' : ''}`} inert={flipped || undefined}>
         <div className="lcard__top">
-          <Wordmark tone="cream" height={30} className="lcard__brand" />
+          <Wordmark height={30} className="lcard__brand" />
           <span className="lcard__label">{card.member ? `Card #${(card.cardsCompleted ?? 0) + (gifts > 0 ? 0 : 1)}` : 'Loyalty card'}</span>
         </div>
 
@@ -179,12 +186,34 @@ export function LoyaltyCard() {
           {card.member ? (
             <>
               <span className="lcard__code">{card.code}</span>
+              <button type="button" className="lcard__flip" onClick={() => setFlipped(true)}>{card.personal?.name ? card.personal.name.split(' ')[0] : 'My card'} ↻</button>
             </>
           ) : (
             <span>Scratch card: {card.reward}</span>
           )}
         </div>
       </div>
+      {card.member ? (
+        <CardBack
+          code={card.code ?? ''}
+          personal={card.personal ?? {}}
+          shown={flipped}
+          onFlip={() => { setFlipped(false); setEditing(false); }}
+          onEdit={() => setEditing(true)}
+        />
+      ) : null}
+      </div>
+      </div>
+
+      {card.member && editing ? (
+        <PersonalEditor
+          personal={card.personal ?? {}}
+          busy={busy}
+          error={message?.kind === 'error' ? message.text : undefined}
+          onCancel={() => setEditing(false)}
+          onSave={async personal => { if (await act('personal', { personal })) setEditing(false); }}
+        />
+      ) : null}
 
       {card.member ? (
         <dl className="lstats">
@@ -222,7 +251,7 @@ export function LoyaltyCard() {
         </div>
       ) : (
         <div className="lcard__staff">
-          {message ? <p className={`lcard__msg lcard__msg--${message.kind}`} role="status">{message.text}</p> : null}
+          {message && !editing ? <p className={`lcard__msg lcard__msg--${message.kind}`} role="status">{message.text}</p> : null}
           {rewards > 0 && !staff ? (
             <button type="button" className="btn-outline" onClick={() => setStaff(true)}>
               Staff: redeem reward
@@ -267,6 +296,144 @@ export function LoyaltyCard() {
         </ul>
       </section>
     </>
+  );
+}
+
+/* ── Back of the card: personal details ── */
+
+const PHOTO_KEY = 'sp_card_photo';
+const photoListeners = new Set<() => void>();
+function usePhoto(): [string | null, (v: string | null) => void] {
+  const photo = useSyncExternalStore(
+    l => (photoListeners.add(l), () => { photoListeners.delete(l); }),
+    () => { try { return localStorage.getItem(PHOTO_KEY); } catch { return null; } },
+    () => null,
+  );
+  const set = (v: string | null) => {
+    try { if (v) localStorage.setItem(PHOTO_KEY, v); else localStorage.removeItem(PHOTO_KEY); } catch {}
+    photoListeners.forEach(l => l());
+  };
+  return [photo, set];
+}
+
+/** Square-crops and shrinks a picked photo so it fits comfortably on the phone. */
+function shrinkPhoto(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const size = 320;
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = size;
+      canvas.getContext('2d')!.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad image')); };
+    img.src = url;
+  });
+}
+
+function birthdayText(iso?: string) {
+  if (!iso) return '';
+  return new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' });
+}
+
+function initials(name?: string) {
+  return (name ?? '').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('') || '☕';
+}
+
+const SOCIALS = [
+  { key: 'instagram', label: 'Instagram', url: (h: string) => `https://instagram.com/${h}`, path: 'M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zm5 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm5.5-1.5h.01' },
+  { key: 'x', label: 'X', url: (h: string) => `https://x.com/${h}`, path: 'M4 4l16 16M20 4L4 20' },
+  { key: 'linkedin', label: 'LinkedIn', url: (h: string) => `https://www.linkedin.com/in/${h}`, path: 'M4 9h4v11H4zM6 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM10 9h4v1.6c.6-1 1.9-1.8 3.4-1.8 3 0 3.6 2 3.6 4.6V20h-4v-5.6c0-1.3 0-3-1.8-3s-2.2 1.4-2.2 2.9V20h-4z' },
+] as const;
+
+function CardBack({ code, personal, shown, onFlip, onEdit }: { code: string; personal: Personal; shown: boolean; onFlip: () => void; onEdit: () => void }) {
+  const [photo] = usePhoto();
+  const socials = SOCIALS.filter(s => personal[s.key]);
+  const empty = !personal.name && !personal.birthday && socials.length === 0 && !photo;
+  return (
+    <div className="lcard lcard--back lflip__face lflip__back" inert={!shown || undefined} aria-hidden={!shown || undefined}>
+      <div className="lcard__top">
+        <Wordmark height={30} className="lcard__brand" />
+        <span className="lcard__label">Member</span>
+      </div>
+      <div className="lback__who">
+        <span className="lback__photo">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {photo ? <img src={photo} alt="" /> : <span>{initials(personal.name)}</span>}
+        </span>
+        <span className="lback__id">
+          <span className="lback__name">{personal.name || (empty ? 'Make it yours' : 'Skypark member')}</span>
+          {personal.birthday ? <span className="lback__bday">🎂 {birthdayText(personal.birthday)}</span> : empty ? <span className="lback__bday">Add a photo, birthday and socials</span> : null}
+          {socials.length ? (
+            <span className="lback__socials">
+              {socials.map(s => (
+                <a key={s.key} href={s.url(personal[s.key]!)} target="_blank" rel="noopener noreferrer" aria-label={`${s.label}: ${personal[s.key]}`}>
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={s.path} /></svg>
+                </a>
+              ))}
+            </span>
+          ) : null}
+        </span>
+      </div>
+      <div className="lcard__bottom">
+        <span className="lcard__code">{code}</span>
+        <span className="lback__actions">
+          <button type="button" className="lcard__flip" onClick={onEdit}>Edit</button>
+          <button type="button" className="lcard__flip" onClick={onFlip}>↻ Flip</button>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function PersonalEditor({ personal, busy, error, onSave, onCancel }: { personal: Personal; busy: boolean; error?: string; onSave: (p: Personal) => void; onCancel: () => void }) {
+  const [photo, setPhoto] = usePhoto();
+  const [form, setForm] = useState<Personal>(personal);
+  const [photoError, setPhotoError] = useState('');
+  const field = (key: keyof Personal) => ({
+    value: form[key] ?? '',
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => setForm(f => ({ ...f, [key]: e.target.value })),
+  });
+  return (
+    <form className="lcard__pin ledit" onSubmit={e => { e.preventDefault(); onSave(form); }}>
+      <div className="ledit__photo">
+        <span className="lback__photo">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {photo ? <img src={photo} alt="Your photo" /> : <span>{initials(form.name)}</span>}
+        </span>
+        <label className="btn-outline ledit__pick">
+          {photo ? 'Change photo' : 'Add photo'}
+          <input
+            type="file"
+            accept="image/*"
+            className="sr-only"
+            onChange={async e => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (!file) return;
+              try { setPhoto(await shrinkPhoto(file)); setPhotoError(''); } catch { setPhotoError('Could not read that picture.'); }
+            }}
+          />
+        </label>
+        {photo ? <button type="button" className="chat__link" onClick={() => setPhoto(null)}>Remove</button> : null}
+      </div>
+      {photoError ? <p className="lcard__msg lcard__msg--error">{photoError}</p> : null}
+      <p className="dish__note">Your photo stays on this phone only.</p>
+      <label className="field"><span>Name</span><input maxLength={40} autoComplete="name" {...field('name')} /></label>
+      <label className="field"><span>Birthday</span><input type="date" max={new Date().toISOString().slice(0, 10)} {...field('birthday')} /></label>
+      <label className="field"><span>Instagram</span><input placeholder="@handle" autoCapitalize="none" {...field('instagram')} /></label>
+      <label className="field"><span>X</span><input placeholder="@handle" autoCapitalize="none" {...field('x')} /></label>
+      <label className="field"><span>LinkedIn</span><input placeholder="profile name or link" autoCapitalize="none" {...field('linkedin')} /></label>
+      {error ? <p className="lcard__msg lcard__msg--error" role="status">{error}</p> : null}
+      <div className="consent__actions">
+        <button type="submit" className="btn-primary" disabled={busy}>Save</button>
+        <button type="button" className="btn-outline" onClick={onCancel}>Cancel</button>
+      </div>
+    </form>
   );
 }
 
