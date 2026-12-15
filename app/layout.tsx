@@ -19,8 +19,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
-        <GuestProvider>{children}</GuestProvider>
         <RadioPlayer />
+        <GuestProvider>{children}</GuestProvider>
       </body>
     </html>
   );

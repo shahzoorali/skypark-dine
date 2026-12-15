@@ -18,7 +18,13 @@ export function EventsRail({ events, live }: { events: CafeEvent[]; live: boolea
     <section className="home__section" aria-labelledby="events-title">
       <div className="home__section-head">
         <h2 id="events-title" className="home__h2">What&rsquo;s on</h2>
-        <span className="community__tag">{live ? 'via ravist.in' : 'Demo'}</span>
+        <span className="community__tag">
+          {live ? (
+            <a href="https://ravist.in/hyd" target="_blank" rel="noopener noreferrer">
+              via <img src="/brand/ravist.svg" alt="ravist" width={46} height={11} />
+            </a>
+          ) : 'Demo'}
+        </span>
       </div>
       <ul className="rail">
         {events.map(e => {
@@ -186,9 +192,9 @@ function ago(at: number) {
 /* ── Radio ── */
 
 const TRACKS = [
-  { title: 'Golden Hour Grooves', by: 'Skypark Radio · Resident mix' },
-  { title: 'Deep on the Terrace', by: 'Skypark Radio · House' },
-  { title: 'Chai & Chill', by: 'Skypark Radio · Lo-fi' },
+  { title: 'Golden Hour Grooves', by: 'Resident mix' },
+  { title: 'Deep on the Terrace', by: 'House' },
+  { title: 'Chai & Chill', by: 'Lo-fi' },
 ];
 
 export function RadioPlayer() {
@@ -196,14 +202,17 @@ export function RadioPlayer() {
   const [i, setI] = useState(0);
   const track = TRACKS[i];
   return (
-    <div className="radio" role="region" aria-label="Skypark Radio (demo)">
+    <div className="radio" role="region" aria-label="Skypark Radio by ravist intelligence (demo)">
       <div className="radio__inner">
         <span className={`radio__eq${on ? ' radio__eq--on' : ''}`} aria-hidden="true">
           <i /><i /><i /><i />
         </span>
         <span className="radio__info">
           <span className="radio__title">{track.title}</span>
-          <span className="radio__by">{on ? '● Live · ' : ''}{track.by}</span>
+          <span className="radio__brand">
+            <img src="/brand/ravist.svg" alt="ravist" width={42} height={10} /> intelligence
+            <span aria-hidden="true">·</span> {on ? '● Live · ' : ''}{track.by}
+          </span>
         </span>
         <button type="button" className="radio__btn radio__btn--ghost" onClick={() => setI((i + 1) % TRACKS.length)} aria-label="Next station">
           ⏭

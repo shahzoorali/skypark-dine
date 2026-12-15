@@ -33,10 +33,10 @@ body { font-family: var(--font-body); }
 /* ── Header ── */
 .header {
   position: sticky;
-  top: 0;
+  top: var(--top-offset);
   z-index: 20;
   background: var(--skypark-charcoal);
-  padding: calc(var(--space-3) + env(safe-area-inset-top, 0px)) var(--space-4) var(--space-3);
+  padding: var(--space-3) var(--space-4);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -181,7 +181,7 @@ body { font-family: var(--font-body); }
 /* ── Category nav ── */
 .catnav {
   position: sticky;
-  top: 61px;
+  top: calc(61px + var(--top-offset));
   z-index: 15;
   background: var(--skypark-charcoal);
   padding: var(--space-3) 0;
@@ -662,13 +662,13 @@ a.card:active { transform: scale(0.985); }
 
 .dish__bar {
   position: sticky;
-  top: 0;
+  top: var(--top-offset);
   z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: calc(var(--space-2) + env(safe-area-inset-top, 0px)) var(--space-3) var(--space-2);
+  padding: var(--space-2) var(--space-3);
   background: rgba(45, 45, 45, 0.92);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border-on-inverse);
@@ -1460,9 +1460,7 @@ a.card:active { transform: scale(0.985); }
 .pill .cat-photo { flex-shrink: 0; margin-left: -8px; width: 28px; height: 28px; object-fit: contain; }
 
 /* ── Community: events, shorts, shoutouts, radio (placeholders) ── */
-:root { --radio-h: 64px; }
-body { padding-bottom: calc(var(--radio-h) + env(safe-area-inset-bottom, 0px)); }
-.waiter { bottom: calc(var(--radio-h) + env(safe-area-inset-bottom, 0px)); }
+:root { --radio-h: 54px; --top-offset: calc(var(--radio-h) + env(safe-area-inset-top, 0px)); }
 
 .community__tag { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-caption); color: var(--fg-on-inverse-2); }
 .live-dot { width: 7px; height: 7px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 0 3px rgba(61, 220, 132, .2); }
@@ -1499,7 +1497,7 @@ body { padding-bottom: calc(var(--radio-h) + env(safe-area-inset-bottom, 0px)); 
 .shout__form button { padding: 0 16px; border: 0; border-radius: var(--radius-pill); background: var(--skypark-orange); color: var(--fg-on-brand); font-weight: 700; cursor: pointer; }
 .shout__form button:disabled { opacity: .4; cursor: default; }
 
-.radio { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: #1b1b1b; border-top: 1px solid var(--border-on-inverse); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.radio { position: sticky; top: 0; z-index: 30; background: #141414; border-bottom: 1px solid var(--border-on-inverse); padding-top: env(safe-area-inset-top, 0px); }
 .radio__inner { max-width: 560px; height: var(--radio-h); margin-inline: auto; padding: 0 var(--space-4); display: flex; align-items: center; gap: 12px; }
 .radio__eq { display: flex; align-items: flex-end; gap: 3px; width: 22px; height: 20px; }
 .radio__eq i { flex: 1; height: 30%; border-radius: 2px; background: var(--skypark-orange); }
@@ -1511,7 +1509,11 @@ body { padding-bottom: calc(var(--radio-h) + env(safe-area-inset-bottom, 0px)); 
 .radio__info { flex: 1; min-width: 0; display: grid; }
 .radio__title { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .radio__by { font-size: 12px; color: var(--fg-on-inverse-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.radio__btn { width: 40px; height: 40px; flex: none; border: 0; border-radius: 50%; background: var(--skypark-orange); color: var(--fg-on-brand); font-size: 14px; cursor: pointer; }
+.radio__brand { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; letter-spacing: .02em; color: var(--fg-on-inverse-2); }
+.radio__brand img { height: 10px; width: auto; display: block; }
+.community__tag img { height: 11px; width: auto; display: block; }
+.community__tag a { display: inline-flex; align-items: center; gap: 6px; color: inherit; text-decoration: none; }
+.radio__btn { width: 36px; height: 36px; flex: none; border: 0; border-radius: 50%; background: var(--skypark-orange); color: var(--fg-on-brand); font-size: 14px; cursor: pointer; }
 .radio__btn--ghost { background: transparent; color: var(--fg-on-inverse); }
 @media (prefers-reduced-motion: reduce) { .radio__eq--on i { animation: none; height: 70%; } }
 
