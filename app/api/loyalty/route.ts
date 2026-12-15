@@ -1,10 +1,10 @@
 import { cookies } from 'next/headers';
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { loyalty } from '@/config/loyalty';
 import {
   CONSENT_COOKIE, GUEST_COOKIE, type GuestProfile, type LoyaltyCard,
-  guestStore, memberCode, newProfile,
+  guestStore, newProfile,
 } from '@/lib/guests';
+import { addSpend, cardView as view, demoEnabled, newCard, rules } from '@/lib/loyalty';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,22 +13,6 @@ const YEAR = 60 * 60 * 24 * 365;
 // Wrong-PIN lockout per card (per instance): 5 tries per 15 minutes.
 const failures = new Map<string, number[]>();
 const LOCK_WINDOW_MS = 15 * 60 * 1000;
-
-function view(profile: GuestProfile) {
-  const card = profile.loyalty!;
-  return {
-    member: true,
-    code: memberCode(profile),
-    stamps: card.stamps,
-    stampsForReward: loyalty.stampsForReward,
-    rewardsAvailable: card.rewardsAvailable,
-    rewardsRedeemed: card.rewardsRedeemed,
-    reward: loyalty.reward,
-    terms: loyalty.terms,
-    joinedAt: card.joinedAt,
-    lastStampAt: card.history.findLast(entry => entry.type === 'stamp')?.at,
-  };
-}
 
 async function load(): Promise<GuestProfile | undefined> {
   const jar = await cookies();
@@ -47,15 +31,18 @@ function pinMatches(pin: unknown): boolean {
 export async function GET() {
   const profile = await load();
   if (!profile?.loyalty) {
-    return Response.json({ member: false, stampsForReward: loyalty.stampsForReward, reward: loyalty.reward, terms: loyalty.terms });
+    return Response.json({ member: false, ...rules() });
   }
   return Response.json(view(profile), { headers: { 'Cache-Control': 'no-store' } });
 }
 
 /**
  * { action: 'join' }             — guest joins (this is also their consent to a profile)
- * { action: 'stamp', pin }       — staff adds a visit stamp
+ * { action: 'demo-spend', amount } — DEMO ONLY: adds a pretend bill (off when ordering is live)
+ * { action: 'scratch' }          — guest opens an unlocked gift, revealing a reward
  * { action: 'redeem', pin }      — staff marks a reward as used
+ *
+ * Spend is never added here: it comes only from app payments (lib/loyalty creditPayment).
  */
 export async function POST(request: Request) {
   let body: { action?: unknown; pin?: unknown };
@@ -74,12 +61,35 @@ export async function POST(request: Request) {
     }
     // Joining the card means agreeing to us keeping a profile on this phone.
     jar.set(CONSENT_COOKIE, 'yes', { sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: YEAR, path: '/' });
-    profile.loyalty ??= { joinedAt: new Date().toISOString(), stamps: 0, rewardsAvailable: 0, rewardsRedeemed: 0, history: [] };
+    profile.loyalty ??= newCard();
     await guestStore.save(profile);
     return Response.json(view(profile));
   }
 
-  if (body.action !== 'stamp' && body.action !== 'redeem') {
+  if (body.action === 'demo-spend') {
+    if (!demoEnabled()) return Response.json({ error: 'Not available.' }, { status: 404 });
+    const profile = await load();
+    if (!profile?.loyalty) return Response.json({ error: 'Join the loyalty card first.' }, { status: 400 });
+    const rupees = Number((body as { amount?: unknown }).amount);
+    if (!(rupees >= 1 && rupees <= 50000)) return Response.json({ error: 'Enter a bill between ₹1 and ₹50,000.' }, { status: 400 });
+    addSpend(profile.loyalty, Math.round(rupees * 100), `demo-${Date.now()}`);
+    await guestStore.save(profile);
+    return Response.json(view(profile));
+  }
+
+  if (body.action === 'scratch') {
+    const profile = await load();
+    if (!profile?.loyalty) return Response.json({ error: 'Join the loyalty card first.' }, { status: 400 });
+    const card = profile.loyalty;
+    if ((card.giftsToOpen ?? 0) < 1) return Response.json({ error: 'No gift to open yet.' }, { status: 409 });
+    card.giftsToOpen = (card.giftsToOpen ?? 0) - 1;
+    card.rewardsAvailable += 1;
+    card.history.push({ type: 'scratch', at: new Date().toISOString() });
+    await guestStore.save(profile);
+    return Response.json(view(profile));
+  }
+
+  if (body.action !== 'redeem') {
     return Response.json({ error: 'Unknown action.' }, { status: 400 });
   }
   if (!process.env.LOYALTY_STAFF_PIN) {
@@ -103,25 +113,11 @@ export async function POST(request: Request) {
   const card: LoyaltyCard = profile.loyalty;
   const at = new Date(now).toISOString();
 
-  if (body.action === 'stamp') {
-    const last = card.history.findLast(entry => entry.type === 'stamp');
-    if (last && now - Date.parse(last.at) < loyalty.minHoursBetweenStamps * 60 * 60 * 1000) {
-      return Response.json({ error: 'This card was already stamped for this visit.' }, { status: 409 });
-    }
-    card.stamps += 1;
-    card.history.push({ type: 'stamp', at });
-    if (card.stamps >= loyalty.stampsForReward) {
-      card.stamps = 0;
-      card.rewardsAvailable += 1;
-      card.history.push({ type: 'reward', at });
-    }
-  } else {
-    if (card.rewardsAvailable < 1) return Response.json({ error: 'No reward to redeem yet.' }, { status: 409 });
-    card.rewardsAvailable -= 1;
-    card.rewardsRedeemed += 1;
-    card.history.push({ type: 'redeem', at });
-  }
-  card.history = card.history.slice(-100);
+  if (card.rewardsAvailable < 1) return Response.json({ error: 'No reward to redeem yet.' }, { status: 409 });
+  card.rewardsAvailable -= 1;
+  card.rewardsRedeemed += 1;
+  card.history.push({ type: 'redeem', at });
+  card.history = card.history.slice(-200);
   await guestStore.save(profile);
   return Response.json(view(profile));
 }

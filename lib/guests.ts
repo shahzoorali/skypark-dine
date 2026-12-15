@@ -60,12 +60,18 @@ export interface GuestProfile {
 
 export interface LoyaltyCard {
   joinedAt: string;
-  /** Stamps toward the next reward. */
-  stamps: number;
-  /** Rewards earned and not yet used. */
+  /** Legacy visit stamps from the old card; unused now. */
+  stamps?: number;
+  /** Spend in paise toward the current card (always below one gift's worth). */
+  spendPaise?: number;
+  /** Lifetime spend in paise credited to the card. */
+  totalSpendPaise?: number;
+  /** Gifts unlocked but not yet scratched. */
+  giftsToOpen?: number;
+  /** Rewards revealed (scratched) and not yet used. */
   rewardsAvailable: number;
   rewardsRedeemed: number;
-  history: { type: 'stamp' | 'reward' | 'redeem'; at: string }[];
+  history: { type: 'stamp' | 'spend' | 'gift' | 'scratch' | 'reward' | 'redeem'; at: string; paise?: number; ref?: string }[];
 }
 
 /** Short, human-readable member number staff can read out (not the cookie id). */

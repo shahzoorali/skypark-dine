@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
+import { GUEST_COOKIE } from '@/lib/guests';
 import { OrderError, cleanTable, simulatePayment } from '@/lib/orders';
 
 export const dynamic = 'force-dynamic';
@@ -8,7 +10,8 @@ export async function POST(request: Request) {
   const table = cleanTable(body?.table);
   if (!table) return NextResponse.json({ error: 'Unknown table.' }, { status: 400 });
   try {
-    return NextResponse.json(await simulatePayment(table, body?.amount === undefined ? undefined : Number(body.amount)));
+    const guestId = (await cookies()).get(GUEST_COOKIE)?.value;
+    return NextResponse.json(await simulatePayment(table, body?.amount === undefined ? undefined : Number(body.amount), guestId));
   } catch (error) {
     if (error instanceof OrderError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error('[payments]', error);

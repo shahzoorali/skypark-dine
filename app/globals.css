@@ -1255,17 +1255,33 @@ a.card:active { transform: scale(0.985); }
 .lcard__brand { font-family: var(--font-display); font-weight: 900; font-size: 20px; letter-spacing: 0.08em; }
 .lcard__label { font-size: 11px; letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--skypark-gold); font-weight: 700; }
 .lcard__status { margin: 0; font-weight: 700; font-size: 15px; }
-.lcard__stamps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
-.lcard__stamps li {
-  aspect-ratio: 1;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  border: 1.5px dashed rgba(245, 240, 232, 0.35);
-  color: rgba(245, 240, 232, 0.4);
-}
-.lcard__stamps li.is-on { border: 1.5px solid var(--skypark-gold); background: rgba(214, 170, 90, 0.18); color: var(--skypark-gold); }
-.lcard__stamps svg { width: 70%; height: 70%; }
+.lcard__cups { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.lcard__cups > li { display: grid; justify-items: center; gap: 2px; color: rgba(245, 240, 232, 0.4); }
+.lcard__cups > li > svg { width: 100%; max-width: 40px; height: auto; aspect-ratio: 1; }
+.lcard__cups > li.is-filling { color: #d9a066; }
+.lcard__cups > li.is-on { color: var(--skypark-gold); }
+.cup__coffee { transition: y .8s ease, height .8s ease; }
+.lcard__cup-label { font-size: 10px; font-weight: 700; color: rgba(245, 240, 232, 0.55); }
+.lcard__gift button { position: relative; width: 100%; max-width: 44px; aspect-ratio: 1; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1.5px dashed rgba(245, 240, 232, 0.35); background: none; color: rgba(245, 240, 232, 0.4); cursor: default; }
+.lcard__gift:not(.is-ready) button > * { filter: grayscale(1); opacity: .45; }
+.lcard__gift.is-ready button { border: 0; background: var(--skypark-orange); color: #fff; cursor: pointer; animation: gift-wiggle 1.6s ease-in-out infinite; box-shadow: 0 0 0 4px rgba(243, 112, 33, .3); }
+.lcard__gift-badge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; border-radius: 9px; background: #fff; color: var(--skypark-orange); font-size: 11px; font-weight: 800; display: grid; place-items: center; }
+@keyframes gift-wiggle { 0%, 70%, 100% { transform: rotate(0); } 75% { transform: rotate(-10deg); } 85% { transform: rotate(10deg); } 95% { transform: rotate(-4deg); } }
+@media (prefers-reduced-motion: reduce) { .lcard__gift.is-ready button { animation: none; } .cup__coffee { transition: none; } }
+
+.lcard__rewards { list-style: none; margin: var(--space-4) 0 0; padding: 0; display: grid; gap: 10px; }
+.voucher { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: var(--radius-md); background: #fff3d6; color: #2b1d14; border: 2px dashed var(--skypark-orange); }
+.voucher__amount { font-family: var(--font-display); font-weight: 900; font-size: 26px; color: var(--skypark-orange); }
+.voucher__text { font-size: 13px; line-height: 1.35; }
+
+.scratch { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: var(--space-4); background: rgba(0, 0, 0, .7); }
+.scratch__sheet { width: 100%; max-width: 360px; display: grid; gap: var(--space-3); padding: 20px; border-radius: var(--radius-md); background: #1E1E1E; text-align: center; }
+.scratch__title { margin: 0; font-family: var(--font-display); font-weight: 900; font-size: 20px; }
+.scratch__card { position: relative; aspect-ratio: 1.6; border-radius: 14px; overflow: hidden; background: #fff3d6; color: #2b1d14; }
+.scratch__prize { position: absolute; inset: 0; display: grid; place-content: center; gap: 4px; font-weight: 700; }
+.scratch__amount { font-family: var(--font-display); font-weight: 900; font-size: 44px; color: var(--skypark-orange); }
+.scratch__foil { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; transition: opacity .5s ease; }
+.scratch__hint { margin: 0; font-size: 13px; color: var(--fg-on-inverse-2); }
 .lcard__bottom { display: flex; justify-content: space-between; gap: var(--space-2); font-size: 12px; color: rgba(245, 240, 232, 0.7); }
 .lcard__code { font-family: ui-monospace, monospace; font-size: 14px; letter-spacing: 0.1em; color: #F5F0E8; }
 
@@ -1498,3 +1514,23 @@ body { padding-bottom: calc(var(--radio-h) + env(safe-area-inset-bottom, 0px)); 
 .radio__btn { width: 40px; height: 40px; flex: none; border: 0; border-radius: 50%; background: var(--skypark-orange); color: var(--fg-on-brand); font-size: 14px; cursor: pointer; }
 .radio__btn--ghost { background: transparent; color: var(--fg-on-inverse); }
 @media (prefers-reduced-motion: reduce) { .radio__eq--on i { animation: none; height: 70%; } }
+
+/* ── Loyalty demo bill tester ── */
+.demo-bills { margin-top: var(--space-4); padding: 14px; border-radius: var(--radius-md); border: 1px dashed rgba(214, 170, 90, .5); display: grid; gap: 10px; }
+.demo-bills__title { margin: 0; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.demo-bills__title span { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; padding: 2px 6px; border-radius: 4px; background: var(--skypark-gold); color: #2b1d14; }
+.demo-bills__chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.demo-bills__chips .chip { cursor: pointer; font-size: 13px; padding: 7px 12px; }
+.demo-bills__form { display: flex; gap: 8px; }
+.demo-bills__form input { flex: 1; min-width: 0; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-on-inverse); background: transparent; color: inherit; font: inherit; font-size: 16px; }
+.demo-bills__form .btn-primary { width: auto; padding-inline: 16px; }
+.demo-bills__note { margin: 0; font-size: 12px; color: var(--fg-on-inverse-2); }
+
+/* ── Skypark Services teaser ── */
+.services { margin: var(--space-5) var(--space-4) 0; position: relative; overflow: hidden; border-radius: var(--radius-md); padding: 20px 18px 0; background: radial-gradient(120% 100% at 100% 0%, rgba(214, 170, 90, .35), transparent 60%), linear-gradient(160deg, #1d1a16, #0e0d0c); border: 1px solid rgba(214, 170, 90, .35); }
+.services__badge { display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; padding: 4px 8px; border-radius: var(--radius-pill); background: var(--skypark-gold); color: #2b1d14; }
+.services__title { margin: 10px 0 4px; font-family: var(--font-editorial); font-style: italic; font-weight: 600; font-size: 24px; color: var(--fg-accent); }
+.services__text { margin: 0; font-size: 14px; line-height: 1.45; color: var(--fg-on-inverse-2); max-width: 32ch; }
+.services__list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.services__list li { font-size: 12px; padding: 4px 10px; border-radius: var(--radius-pill); border: 1px solid rgba(245, 240, 232, .15); color: var(--fg-on-inverse-2); }
+.services__limo { display: block; width: 112%; margin: 8px -6% 0; height: auto; color: var(--skypark-gold); }

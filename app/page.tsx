@@ -11,6 +11,7 @@ import { FoodIcon } from '@/components/FoodIcons';
 import { CategoryIcon } from '@/components/CategoryIcons';
 import { EventsRail, ShortsRail, ShoutoutWall } from '@/components/Community';
 import { getEvents } from '@/lib/events';
+import { ServicesTeaser } from '@/components/Services';
 
 // The menu changes when the kitchen changes it; the adapter holds the cache.
 export const dynamic = 'force-dynamic';
@@ -84,6 +85,8 @@ export default async function HomePage({
       <EventsRail events={events.events} live={events.live} />
       <ShortsRail />
       <ShoutoutWall />
+
+      <ServicesTeaser />
 
       <AiWaiter dishes={waiterDishes(menu)} table={table} />
 

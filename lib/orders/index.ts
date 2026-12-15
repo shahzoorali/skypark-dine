@@ -7,6 +7,7 @@ import { checkoutSignatureValid, createRazorpayOrder, razorpayConfigured, razorp
 import type { Bill, Kot, KotItem, OrderingMode, SessionView, TableSession } from './types';
 
 export type { SessionView } from './types';
+import { creditPayment } from '@/lib/loyalty';
 
 /**
  * ORDERING_MODE:
@@ -41,7 +42,8 @@ function publicView(session?: TableSession): SessionView['session'] {
   if (!session) return undefined;
   const { id: _id, petpoojaParentId: _p, ...rest } = session;
   void _id; void _p;
-  return rest;
+  // Guest ids are cookie values: never show them to others at the table.
+  return { ...rest, payments: rest.payments?.map(({ guestId: _g, ...p }) => (void _g, p)) };
 }
 
 export async function viewFor(table?: string): Promise<SessionView> {
@@ -298,7 +300,7 @@ export function remainingPaise(session: TableSession): number {
  * everything still owed. A share is capped at what is left, and a share that
  * would leave less than ₹1 behind takes the remainder too.
  */
-export async function startPayment(table: string, amountPaise?: number): Promise<
+export async function startPayment(table: string, amountPaise?: number, guestId?: string): Promise<
   { kind: 'razorpay'; keyId: string; orderId: string; amount: number; table: string } | { kind: 'simulate'; amount: number }
 > {
   const session = await openSessionFor(table);
@@ -330,7 +332,7 @@ export async function startPayment(table: string, amountPaise?: number): Promise
   }
   await withSessions(sessions => {
     const s = sessions.find(x => x.id === session.id);
-    if (s) (s.payments ??= []).push({ orderId: order.id, amount, status: 'created' });
+    if (s) (s.payments ??= []).push({ orderId: order.id, amount, status: 'created', guestId });
   });
   return { kind: 'razorpay', keyId: razorpayKeyId(), orderId: order.id, amount, table };
 }
@@ -345,14 +347,14 @@ export async function confirmPayment(input: { table: string; orderId: string; pa
 }
 
 /** Test mode without Razorpay keys: pretend the guest paid their share. */
-export async function simulatePayment(table: string, amountPaise?: number): Promise<SessionView> {
+export async function simulatePayment(table: string, amountPaise?: number, guestId?: string): Promise<SessionView> {
   if (orderingMode() !== 'mock' || razorpayConfigured()) throw new OrderError('Not available.', 404);
   const start = await startPayment(table, amountPaise);
   const orderId = `SIM${Date.now()}`;
   const session = await openSessionFor(table);
   await withSessions(sessions => {
     const s = sessions.find(x => x.id === session?.id);
-    if (s) (s.payments ??= []).push({ orderId, amount: start.amount, status: 'created' });
+    if (s) (s.payments ??= []).push({ orderId, amount: start.amount, status: 'created', guestId });
   });
   await markPaid(orderId, `SIMPAY${Date.now()}`);
   return viewFor(table);
@@ -373,9 +375,12 @@ export async function markPaid(razorpayOrderId: string, paymentId: string): Prom
     payment.paidAt = new Date().toISOString();
     const fullyPaid = remainingPaise(session) < 100;
     if (fullyPaid) session.status = 'paid';
-    return { session: structuredClone(session), fullyPaid };
+    return { session: structuredClone(session), fullyPaid, payment: structuredClone(payment) };
   });
   if (!done) return false;
+
+  // Loyalty: the final amount this guest paid fills their cups (once per payment).
+  await creditPayment(done.payment.guestId, done.payment.amount, done.payment.orderId);
 
   if (done.fullyPaid && orderingMode() === 'live' && done.session.bill) {
     const paidTotal = (done.session.payments ?? []).filter(p => p.status === 'paid').reduce((s, p) => s + p.amount, 0) / 100;

@@ -1,21 +1,29 @@
 /**
  * Skypark loyalty card rules. Change these, not the code.
  *
- * Stamps are added by staff at the table (PIN on the guest's phone) because
- * the app does not see bills yet. Once ordering or PetPooja bill matching is
- * in, stamps can be added automatically when a bill is settled.
+ * Spend-based: every rupee paid through the app (final paid amount, taxes
+ * included) fills coffee cups. Fill them all to unlock a gift; the guest
+ * scratches it to reveal their reward. Nothing expires.
+ *
+ * The scratch-card reward is a fixed amount for now; an admin control for
+ * prizes is planned to replace `scratchReward`.
  */
 export const loyalty = {
-  /** Visits needed to earn one reward. */
-  stampsForReward: 6,
-  /** What the reward is — shown on the card and to staff. */
-  reward: 'A free drink of your choice, up to ₹299',
-  /** One stamp per visit: a second stamp is refused inside this window. */
-  minHoursBetweenStamps: 3,
+  /** Rupees of spend that fill one cup. */
+  cupValue: 1000,
+  /** Cups on a card; filling them all unlocks the gift (cups × value = ₹5,000). */
+  cups: 5,
+  /** What the scratch card reveals. */
+  scratchReward: { amount: 1000, label: '₹1,000 off your bill' },
   /** Shown under the card. */
   terms: [
-    'One stamp per visit, added by our staff when you pay.',
-    'Not valid with other offers. Rewards cannot be exchanged for cash.',
+    'Every ₹1,000 you pay through this app fills a cup. Spend over a full card carries on to the next one.',
+    'Only bills paid in the app count, for now.',
+    'Cups, gifts and rewards never expire.',
+    'Show your unlocked reward to our staff to use it. Not valid with other offers or exchangeable for cash.',
     'Your card lives on this phone. Clearing your browser data will lose it.',
   ],
 } as const;
+
+/** Spend in paise that unlocks one gift. */
+export const giftThresholdPaise = loyalty.cupValue * loyalty.cups * 100;

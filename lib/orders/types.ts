@@ -63,6 +63,8 @@ export interface Payment {
   amount: number;
   status: 'created' | 'paid';
   paidAt?: string;
+  /** Guest cookie id of whoever started this payment, for loyalty credit. Never sent to the browser. */
+  guestId?: string;
 }
 
 /** What the browser is allowed to see about a table. */
