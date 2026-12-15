@@ -1137,48 +1137,6 @@ a.card:active { transform: scale(0.985); }
 }
 
 /* ── Home ── */
-.home__hero {
-  position: relative;
-  isolation: isolate;
-  min-height: 190px;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  padding: var(--space-5) var(--space-4) var(--space-4);
-  overflow: hidden;
-}
-.home__hero-media {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(160deg, #3a2a1c, var(--skypark-charcoal) 70%) center / cover;
-}
-.home__hero-media::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(to top, var(--skypark-charcoal) 6%, rgba(45, 45, 45, 0.45) 60%, rgba(45, 45, 45, 0.2));
-}
-.home__eyebrow {
-  margin: 0 0 6px;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: var(--fs-caption);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-  color: var(--skypark-orange);
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
-}
-.home__title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 28px;
-  line-height: 1.12;
-  color: var(--fg-on-inverse);
-  max-width: 16ch;
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5);
-}
 .home__search { padding: 0 var(--space-4); }
 
 .home__section { padding: var(--space-5) var(--space-4) 0; }
@@ -1508,8 +1466,9 @@ a.card:active { transform: scale(0.985); }
 @keyframes eq { from { height: 20%; } to { height: 100%; } }
 .radio__info { flex: 1; min-width: 0; display: grid; }
 .radio__title { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.radio__by { font-size: 12px; color: var(--fg-on-inverse-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.radio__brand { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; letter-spacing: .02em; color: var(--fg-on-inverse-2); }
+.radio__sub { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--fg-on-inverse-2); white-space: nowrap; overflow: hidden; }
+.radio__thumb { width: 36px; height: 36px; border-radius: 6px; flex: none; object-fit: cover; }
+.radio__brand { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; letter-spacing: .02em; color: var(--fg-on-inverse-2); }
 .radio__brand img { height: 10px; width: auto; display: block; }
 .community__tag img { height: 11px; width: auto; display: block; }
 .community__tag a { display: inline-flex; align-items: center; gap: 6px; color: inherit; text-decoration: none; }
@@ -1539,3 +1498,26 @@ a.card:active { transform: scale(0.985); }
 .loyalty-hint { display: flex; gap: 8px; align-items: flex-start; text-align: left; color: var(--skypark-gold); }
 .loyalty-hint svg { flex: none; margin-top: 1px; }
 .loyalty-hint a { color: var(--skypark-orange); font-weight: 700; }
+
+/* ── Homepage radio banner (replaces the hero photo) ── */
+.rbanner { position: relative; isolation: isolate; overflow: clip; margin: var(--space-3) var(--space-4) var(--space-4); padding: 16px; border-radius: 20px; display: grid; gap: 14px; color: #fff; box-shadow: 0 16px 40px rgba(0, 0, 0, .45); }
+.rbanner__bg { position: absolute; inset: -40px; z-index: -1; background: center / cover; filter: blur(36px) saturate(1.4) brightness(.55); transform: scale(1.1); transition: background-image .5s ease; }
+.rbanner__top { display: flex; justify-content: space-between; align-items: center; }
+.rbanner__top .radio__brand { color: rgba(255, 255, 255, .8); }
+.rbanner__top .radio__brand img { height: 12px; }
+.rbanner__onair { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+.rbanner:not(.rbanner--on) .live-dot { background: rgba(255, 255, 255, .5); box-shadow: none; }
+.rbanner__cover { aspect-ratio: 1; width: 100%; border-radius: 14px; overflow: hidden; box-shadow: 0 12px 30px rgba(0, 0, 0, .5); }
+.rbanner__cover img { width: 100%; height: 100%; object-fit: cover; display: block; animation: cover-in .45s ease; }
+.rbanner--on .rbanner__cover img { animation: cover-in .45s ease, cover-breathe 6s ease-in-out .45s infinite; }
+@keyframes cover-in { from { opacity: 0; transform: scale(.96); } }
+@keyframes cover-breathe { 50% { transform: scale(1.025); } }
+.rbanner__meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rbanner__text { min-width: 0; }
+.rbanner__title { margin: 0; font-family: var(--font-display); font-weight: 900; font-size: 24px; line-height: 1.15; }
+.rbanner__by { margin: 4px 0 0; font-size: 13px; color: rgba(255, 255, 255, .72); }
+.rbanner .radio__eq { width: 28px; height: 26px; }
+.rbanner__controls { display: flex; align-items: center; gap: 12px; }
+.rbanner__play { width: 60px; height: 60px; flex: none; border: 0; border-radius: 50%; background: var(--skypark-orange); color: #fff; font-size: 20px; cursor: pointer; box-shadow: 0 6px 18px rgba(243, 112, 33, .45); }
+.rbanner__next { flex: 1; height: 48px; border-radius: var(--radius-pill); border: 1px solid rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .08); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .rbanner__cover img, .rbanner--on .rbanner__cover img { animation: none; } }

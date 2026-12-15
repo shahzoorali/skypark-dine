@@ -5,11 +5,9 @@
  *  - EventsRail: data from lib/events (borrowed from ravist.in/hyd)
  *  - ShortsRail: random public YouTube Shorts, not Skypark's own
  *  - ShoutoutWall: demo chat; posts stay in this browser only
- *  - RadioPlayer: dummy player, no audio stream yet
  */
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { usePathname } from 'next/navigation';
 import type { CafeEvent } from '@/lib/events';
 
 /* ── Events ── */
@@ -192,43 +190,4 @@ const noop = () => () => {};
 function ago(at: number) {
   const m = Math.round((Date.now() - at) / 60e3);
   return m < 1 ? 'now' : `${m}m`;
-}
-
-/* ── Radio ── */
-
-const TRACKS = [
-  { title: 'Golden Hour Grooves', by: 'Resident mix' },
-  { title: 'Deep on the Terrace', by: 'House' },
-  { title: 'Chai & Chill', by: 'Lo-fi' },
-];
-
-export function RadioPlayer() {
-  const [on, setOn] = useState(false);
-  const [i, setI] = useState(0);
-  const pathname = usePathname();
-  const track = TRACKS[i];
-  // Staff and owner screens don't get the guest radio; headers there sit at the top.
-  if (pathname?.startsWith('/owner')) return <style>{':root{--radio-h:0px}'}</style>;
-  return (
-    <div className="radio" role="region" aria-label="Skypark Radio by ravist intelligence (demo)">
-      <div className="radio__inner">
-        <span className={`radio__eq${on ? ' radio__eq--on' : ''}`} aria-hidden="true">
-          <i /><i /><i /><i />
-        </span>
-        <span className="radio__info">
-          <span className="radio__title">{track.title}</span>
-          <span className="radio__brand">
-            <img src="/brand/ravist.svg" alt="ravist" width={42} height={10} /> intelligence
-            <span aria-hidden="true">·</span> {on ? '● Live · ' : ''}{track.by}
-          </span>
-        </span>
-        <button type="button" className="radio__btn radio__btn--ghost" onClick={() => setI((i + 1) % TRACKS.length)} aria-label="Next station">
-          ⏭
-        </button>
-        <button type="button" className="radio__btn" onClick={() => setOn(!on)} aria-label={on ? 'Pause radio' : 'Play radio'}>
-          {on ? '❚❚' : '▶'}
-        </button>
-      </div>
-    </div>
-  );
 }

@@ -4,12 +4,12 @@ import { MenuHeader } from '@/components/MenuHeader';
 import { AiWaiter } from '@/components/AiWaiter';
 import { ConsentNotice, ForYou, PrivacyControl } from '@/components/Guest';
 import { LoyaltyTeaser } from '@/components/Loyalty';
-import { heroPhoto } from '@/lib/photos';
 import { waiterDishes } from '@/lib/waiter';
 import { categoryTiles, withQuery } from '@/lib/categories';
 import { FoodIcon } from '@/components/FoodIcons';
 import { CategoryIcon } from '@/components/CategoryIcons';
 import { ShortsRail, ShoutoutWall } from '@/components/Community';
+import { RadioBanner } from '@/components/Radio';
 import { EventsSection } from '@/components/EventsSection';
 import { Suspense } from 'react';
 import { ServicesTeaser } from '@/components/Services';
@@ -35,14 +35,7 @@ export default async function HomePage({
     <main className="app home">
       <MenuHeader tableNo={table} />
 
-      <section className="home__hero">
-        <div
-          className="home__hero-media"
-          style={heroPhoto ? { backgroundImage: `url(${heroPhoto})` } : undefined}
-        />
-        <p className="home__eyebrow">Banjara Hills · Hyderabad</p>
-        <h1 className="home__title">What are you in the mood for?</h1>
-      </section>
+      <RadioBanner />
 
       <form action="/menu" className="home__search">
         {table ? <input type="hidden" name="table" value={table} /> : null}
