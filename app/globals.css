@@ -1627,3 +1627,8 @@ a.card:active { transform: scale(0.985); }
 .lcard .lback__bday { color: var(--steel-ink-2); }
 .lcard .lback__photo { border-color: #fff; box-shadow: 0 0 0 2px var(--skypark-orange), 0 4px 10px rgba(0, 0, 0, .25); }
 .lcard .lback__socials a { color: var(--skypark-orange); border-color: rgba(243, 112, 33, .5); background: rgba(255, 255, 255, .45); }
+
+/* ── Radio: connecting spinner ── */
+.radio__spin { display: inline-block; width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .35); border-top-color: #fff; animation: radio-spin .8s linear infinite; vertical-align: middle; }
+@keyframes radio-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .radio__spin { animation-duration: 2.4s; } }
