@@ -10,6 +10,8 @@ interface CardView {
   member: boolean;
   /** Loyalty needs a Google account; signed-out guests only see the offer. */
   signedIn?: boolean;
+  /** Signed in, but the profile journey isn't finished. */
+  needsProfile?: boolean;
   /** Demo build: guests can add pretend bills to try the card. */
   demo?: boolean;
   code?: string;
@@ -71,7 +73,7 @@ export function LoyaltyTeaser() {
         </strong>
         <span>
           {!card.member
-            ? (card.signedIn ? 'Tap to get your free card' : '🔒 Sign in to start collecting')
+            ? (!card.signedIn ? '🔒 Sign in to start collecting' : card.needsProfile ? 'Finish your profile to get it' : 'Tap to get your free card')
             : gifts
               ? 'Open your loyalty card to reveal it'
               : rewards
@@ -255,8 +257,18 @@ export function LoyaltyCard() {
               <li><span aria-hidden="true">☕</span><b>{inr(cupValue)} = 1 cup</b></li>
               <li><span aria-hidden="true">🎁</span><b>{cups} cups = {inr(card.rewardAmount)}</b></li>
             </ol>
-            <GoogleButton label="Sign in to get my card" className="lgate__btn" />
+            <GoogleButton label="Sign in to get my card" className="lgate__btn" returnTo="/profile?next=/loyalty" />
             <p className="lgate__fine">Cups and gifts need an account. Free.</p>
+          </div>
+        ) : card.needsProfile ? (
+          <div className="lgate">
+            <p className="lgate__head">Almost there</p>
+            <ol className="lgate__steps" aria-label="Your profile">
+              <li><span aria-hidden="true">✍️</span><b>Name</b></li>
+              <li><span aria-hidden="true">🎂</span><b>Birthday</b></li>
+              <li><span aria-hidden="true">📱</span><b>Phone</b></li>
+            </ol>
+            <Link href="/profile?next=/loyalty" className="btn-primary lgate__btn">Finish my profile · 1 min</Link>
           </div>
         ) : (
           <div className="lcard__join">

@@ -46,8 +46,6 @@ export interface GuestProfile {
   createdAt: string;
   lastSeenAt: string;
   visits: number;
-  /** Reserved for verified phone linking (WhatsApp OTP), not collected yet. */
-  phone?: string;
   /** Set when the guest signs in with Google: the same profile on any phone. */
   account?: { provider: 'google'; sub: string; email: string; name?: string; picture?: string; linkedAt: string };
   favourites: string[];
@@ -60,6 +58,39 @@ export interface GuestProfile {
   /** Dish slug -> 1 (liked) or -1 (didn't like). */
   ratings?: Record<string, 1 | -1>;
   loyalty?: LoyaltyCard;
+  /** What the guest told us in the profile journey (lib/profile). */
+  details?: ProfileDetails;
+  /** A pending SMS code for the phone step. */
+  phoneCheck?: PhoneCheck;
+}
+
+export interface DayMonth { day: number; month: number }
+
+export interface ProfileDetails {
+  firstName?: string;
+  lastName?: string;
+  /** Day and month only; we never ask for the year. */
+  birthday?: DayMonth;
+  gender?: 'male' | 'female';
+  /** Set only after the number is checked (on WhatsApp, or an SMS code). */
+  phone?: { country: string; e164: string; verifiedVia: 'whatsapp' | 'sms' | 'test'; verifiedAt: string };
+  offersConsent?: { yes: boolean; at: string };
+  diet?: string;
+  allergies?: string[];
+  anniversary?: DayMonth;
+  foundVia?: string;
+  completedAt?: string;
+  extrasAt?: string;
+}
+
+export interface PhoneCheck {
+  country: string;
+  e164: string;
+  codeHash: string;
+  expiresAt: string;
+  tries: number;
+  /** When codes were sent (for the 30 s resend wait and 3-per-hour cap). */
+  sentAt: string[];
 }
 
 export interface LoyaltyCard {
@@ -178,6 +209,7 @@ function mergeInto(into: GuestProfile, from: GuestProfile) {
   into.recentlyViewed = [...new Set([...from.recentlyViewed, ...into.recentlyViewed])].slice(0, 30);
   into.orders = [...(into.orders ?? []), ...(from.orders ?? [])].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 50);
   into.ratings = { ...into.ratings, ...from.ratings };
+  if (from.details && !into.details?.completedAt) into.details = { ...from.details, ...into.details };
   const a = into.loyalty, b = from.loyalty;
   if (b && !a) into.loyalty = b;
   else if (a && b) {

@@ -27,6 +27,8 @@ export default function PrivacyPage() {
         <ul>
           <li><strong>Without signing in, only if you tap &ldquo;Yes, personalise&rdquo;:</strong> a random ID stored in a cookie on your phone, the dishes you look at, favourite, order and rate, and your visit count. No name or number.</li>
           <li><strong>If you sign in with Google:</strong> your name, email address and profile photo from Google, so your history and loyalty card follow you to any phone. We never see your Google password.</li>
+          <li><strong>Your profile, for the loyalty card:</strong> first and last name, birthday (day and month, no year), gender and mobile number. Optional: whether you want offers by SMS / WhatsApp, diet, allergies, wedding anniversary (day and month) and how you found us.</li>
+          <li><strong>Checking your number:</strong> we check whether your number is on WhatsApp; no message is sent. If it isn&rsquo;t, we text you a one-time code.</li>
           <li><strong>Orders and payments:</strong> what your table orders, the bill, and the payment status. If you type a name or mobile number when ordering, it goes with the order to the kitchen.</li>
           <li><strong>Loyalty card:</strong> how much you have paid through the app, cups, gifts and rewards. Anything you add to the back of your card (name, birthday, social handles) is optional. A card photo stays on your phone and is never uploaded.</li>
           <li><strong>Reviews and the AI waiter:</strong> reviews you submit, and the questions you ask the AI waiter.</li>
@@ -36,7 +38,9 @@ export default function PrivacyPage() {
         <ul>
           <li>To take your order, send it to our kitchen and produce your bill.</li>
           <li>To suggest dishes that fit your taste, show &ldquo;last time you had&rdquo; and &ldquo;order again&rdquo;.</li>
-          <li>To run the loyalty card and give you rewards.</li>
+          <li>To run the loyalty card and give you rewards, including a birthday and anniversary treat.</li>
+          <li>To send you offers and event news, only if you ticked that box. Untick it any time.</li>
+          <li>To warn you about dishes that contain an allergy you told us about.</li>
           <li>To understand which dishes guests like, in totals, so we can improve the menu.</li>
         </ul>
         <p>We do not sell your information or use it for advertising.</p>
@@ -46,7 +50,8 @@ export default function PrivacyPage() {
           <li><strong>PetPooja</strong>, our billing system: your order and bill.</li>
           <li><strong>Razorpay</strong>: processes card, UPI and netbanking payments. We never see or store your card details.</li>
           <li><strong>Google</strong>: only when you choose to sign in with Google.</li>
-          <li><strong>Amazon Web Services</strong> (Mumbai region): hosts this app and stores the data above.</li>
+          <li><strong>Amazon Web Services</strong> (Mumbai region): hosts this app and stores the data above. AWS also sends our SMS codes.</li>
+          <li><strong>WhatsApp</strong>: we check whether your number has WhatsApp, without messaging you.</li>
           <li><strong>Anthropic</strong>: answers AI waiter questions. It receives your question and a short summary of your taste, never your name, email or number.</li>
         </ul>
 

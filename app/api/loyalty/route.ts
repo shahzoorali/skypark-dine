@@ -4,6 +4,7 @@ import {
   CONSENT_COOKIE, GUEST_COOKIE, type GuestProfile, type LoyaltyCard,
   guestStore,
 } from '@/lib/guests';
+import { isComplete } from '@/lib/profile';
 import { addSpend, cardView as view, cleanPersonal, demoEnabled, newCard, rules } from '@/lib/loyalty';
 
 export const dynamic = 'force-dynamic';
@@ -46,7 +47,8 @@ export async function GET() {
     return Response.json({ member: false, signedIn: false, ...rules() });
   }
   if (!profile.loyalty) {
-    return Response.json({ member: false, signedIn: true, ...rules() });
+    // The card comes with a finished profile (/profile).
+    return Response.json({ member: false, signedIn: true, needsProfile: !isComplete(profile.details), ...rules() });
   }
   return Response.json(view(profile), { headers: { 'Cache-Control': 'no-store' } });
 }
@@ -75,6 +77,9 @@ export async function POST(request: Request) {
   }
 
   if (body.action === 'join') {
+    if (!isComplete(existing.details)) {
+      return Response.json({ error: 'Finish your profile to get the card.', needsProfile: true }, { status: 409 });
+    }
     // Joining the card means agreeing to us keeping a profile on this phone.
     jar.set(CONSENT_COOKIE, 'yes', { sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: YEAR, path: '/' });
     const card = await guestStore.update(existing.id, profile => {

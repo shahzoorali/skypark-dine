@@ -360,8 +360,8 @@ export function AccountBar() {
 }
 
 /** Google's sign-in button; brings the guest back to this page. */
-export function GoogleButton({ label = 'Sign in with Google', className = '' }: { label?: string; className?: string }) {
-  const here = typeof window === 'undefined' ? '/' : window.location.pathname + window.location.search;
+export function GoogleButton({ label = 'Sign in with Google', className = '', returnTo }: { label?: string; className?: string; returnTo?: string }) {
+  const here = returnTo ?? (typeof window === 'undefined' ? '/' : window.location.pathname + window.location.search);
   return (
   <a className={`gbtn ${className}`} href={`/api/auth/google?returnTo=${encodeURIComponent(here)}`}>
     <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
