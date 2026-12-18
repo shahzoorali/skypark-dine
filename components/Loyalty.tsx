@@ -3,10 +3,13 @@
 import Link from 'next/link';
 import { Wordmark } from '@/components/Wordmark';
 import { FoodIcon } from '@/components/FoodIcons';
+import { GoogleButton } from '@/components/Guest';
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 
 interface CardView {
   member: boolean;
+  /** Loyalty needs a Google account; signed-out guests only see the offer. */
+  signedIn?: boolean;
   /** Demo build: guests can add pretend bills to try the card. */
   demo?: boolean;
   code?: string;
@@ -59,7 +62,7 @@ export function LoyaltyTeaser() {
       <span className="loyalty-teaser__text">
         <strong>
           {!card.member
-            ? 'Skypark loyalty card'
+            ? `${inr(card.rewardAmount)} gift · ${card.cups} cups`
             : gifts
               ? 'A gift is waiting — scratch it!'
               : rewards
@@ -68,7 +71,7 @@ export function LoyaltyTeaser() {
         </strong>
         <span>
           {!card.member
-            ? `Fill ${card.cups} cups, unlock a scratch card`
+            ? (card.signedIn ? 'Tap to get your free card' : '🔒 Sign in to start collecting')
             : gifts
               ? 'Open your loyalty card to reveal it'
               : rewards
@@ -89,8 +92,8 @@ export function JoinBeforePayHint() {
     <p className="order__fine loyalty-hint">
       <FoodIcon name="hotDrink" size={18} />
       <span>
-        Join our free loyalty card <strong>before you pay</strong>: every ₹{card.cupValue.toLocaleString('en-IN')} fills a cup toward a gift.{' '}
-        <Link href="/loyalty">Get my card</Link>
+        <strong>{card.signedIn ? 'Get your card' : 'Sign in'} before you pay</strong> to fill cups toward a {inr(card.rewardAmount)} gift.{' '}
+        <Link href="/loyalty">{card.signedIn ? 'Get my card' : 'How it works'}</Link>
       </span>
     </p>
   );
@@ -145,7 +148,7 @@ export function LoyaltyCard() {
     <>
       <div className={`lflip${flipped ? ' is-flipped' : ''}`}>
       <div className="lflip__inner">
-      <div className={`lcard lflip__face${full ? ' lcard--ready' : ''}`} inert={flipped || undefined}>
+      <div className={`lcard lflip__face${full ? ' lcard--ready' : ''}${card.signedIn === false ? ' lcard--locked' : ''}`} inert={flipped || undefined}>
         <div className="lcard__top">
           <Wordmark height={30} className="lcard__brand" />
           <span className="lcard__label">{card.member ? `Card #${(card.cardsCompleted ?? 0) + (gifts > 0 ? 0 : 1)}` : 'Loyalty card'}</span>
@@ -153,7 +156,7 @@ export function LoyaltyCard() {
 
         <p className="lcard__status" aria-live="polite">
           {!card.member
-            ? `Every ${inr(cupValue)} fills a cup. Fill ${cups} to unlock a gift.`
+            ? `${inr(cupValue)} = 1 cup · ${cups} cups = 🎁`
             : full
               ? `Gift unlocked! Tap it to scratch${gifts > 1 ? ` (${gifts} waiting)` : ''}.`
               : `${inr(spend)} of ${inr(target)} · ${inr(target - spend)} to your gift`}
@@ -182,6 +185,7 @@ export function LoyaltyCard() {
           </li>
         </ol>
 
+        {card.signedIn === false ? <span className="lcard__lock" aria-hidden="true">🔒</span> : null}
         <div className="lcard__bottom">
           {card.member ? (
             <>
@@ -243,12 +247,25 @@ export function LoyaltyCard() {
       ) : null}
 
       {!card.member ? (
-        <div className="lcard__join">
-          <button type="button" className="btn-primary" disabled={busy} onClick={() => act('join')}>
-            Get my free card
-          </button>
-          <p className="dish__note">No app, no sign-up. Your card is saved on this phone, and joining lets us remember what you like here.</p>
-        </div>
+        card.signedIn === false ? (
+          <div className="lgate">
+            <p className="lgate__head">Sign in to unlock</p>
+            <ol className="lgate__steps" aria-label="How it works">
+              <li><span aria-hidden="true">👤</span><b>Sign in</b></li>
+              <li><span aria-hidden="true">☕</span><b>{inr(cupValue)} = 1 cup</b></li>
+              <li><span aria-hidden="true">🎁</span><b>{cups} cups = {inr(card.rewardAmount)}</b></li>
+            </ol>
+            <GoogleButton label="Sign in to get my card" className="lgate__btn" />
+            <p className="lgate__fine">Cups and gifts need an account. Free.</p>
+          </div>
+        ) : (
+          <div className="lcard__join">
+            {message ? <p className={`lcard__msg lcard__msg--${message.kind}`} role="status">{message.text}</p> : null}
+            <button type="button" className="btn-primary lgate__btn" disabled={busy} onClick={() => act('join')}>
+              Get my free card
+            </button>
+          </div>
+        )
       ) : (
         <div className="lcard__staff">
           {message && !editing ? <p className={`lcard__msg lcard__msg--${message.kind}`} role="status">{message.text}</p> : null}

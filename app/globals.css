@@ -1686,3 +1686,16 @@ a.card:active { transform: scale(0.985); }
 .legal li { margin-bottom: 8px; }
 .legal__updated { opacity: .6; font-size: 13px; margin-top: 0; }
 .privacy-footer-link { color: inherit; opacity: .7; font-size: 13px; }
+
+/* ── Loyalty: locked for signed-out guests ── */
+.lcard--locked { position: relative; }
+.lcard--locked .lcard__cups { filter: grayscale(1); opacity: .45; }
+.lcard__lock { position: absolute; top: 62%; left: 50%; transform: translate(-50%, -50%); font-size: 44px; filter: drop-shadow(0 4px 12px rgba(0,0,0,.35)); pointer-events: none; }
+.lgate { display: grid; gap: 14px; margin: 18px 0 8px; text-align: center; }
+.lgate__head { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.01em; }
+.lgate__steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.lgate__steps li { display: grid; gap: 6px; justify-items: center; padding: 12px 6px; border-radius: 16px; background: rgba(255,255,255,.07); position: relative; }
+.lgate__steps li span { font-size: 30px; line-height: 1; }
+.lgate__steps li b { font-size: 14px; line-height: 1.2; }
+.lgate__btn { width: 100%; min-height: 52px; font-size: 17px; }
+.lgate__fine { margin: 0; font-size: 13px; opacity: .6; }

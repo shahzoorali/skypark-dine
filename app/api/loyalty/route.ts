@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import {
   CONSENT_COOKIE, GUEST_COOKIE, type GuestProfile, type LoyaltyCard,
-  guestStore, newProfile,
+  guestStore,
 } from '@/lib/guests';
 import { addSpend, cardView as view, cleanPersonal, demoEnabled, newCard, rules } from '@/lib/loyalty';
 
@@ -41,8 +41,12 @@ function pinMatches(pin: unknown): boolean {
 
 export async function GET() {
   const profile = await load();
-  if (!profile?.loyalty) {
-    return Response.json({ member: false, ...rules() });
+  if (!profile?.account) {
+    // Signed out: show the offer, never the card.
+    return Response.json({ member: false, signedIn: false, ...rules() });
+  }
+  if (!profile.loyalty) {
+    return Response.json({ member: false, signedIn: true, ...rules() });
   }
   return Response.json(view(profile), { headers: { 'Cache-Control': 'no-store' } });
 }
@@ -64,18 +68,15 @@ export async function POST(request: Request) {
     return Response.json({ error: 'Invalid request.' }, { status: 400 });
   }
   const jar = await cookies();
+  const existing = await load();
+  // The card belongs to a Google account, so every action needs one.
+  if (!existing?.account) {
+    return Response.json({ error: 'Sign in with Google to use the loyalty card.' }, { status: 401 });
+  }
 
   if (body.action === 'join') {
-    const existing = await load();
     // Joining the card means agreeing to us keeping a profile on this phone.
     jar.set(CONSENT_COOKIE, 'yes', { sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: YEAR, path: '/' });
-    if (!existing) {
-      const created = newProfile();
-      created.loyalty = newCard();
-      await guestStore.save(created);
-      jar.set(GUEST_COOKIE, created.id, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: YEAR, path: '/' });
-      return Response.json(view(created));
-    }
     const card = await guestStore.update(existing.id, profile => {
       profile.loyalty ??= newCard();
       return view(profile);
@@ -83,8 +84,7 @@ export async function POST(request: Request) {
     return Response.json(card);
   }
 
-  const id = (await cookies()).get(GUEST_COOKIE)?.value;
-  if (!id) return Response.json({ error: 'Join the loyalty card first.' }, { status: 400 });
+  const id = existing.id;
 
   if (body.action === 'demo-spend') {
     if (!demoEnabled()) return Response.json({ error: 'Not available.' }, { status: 404 });

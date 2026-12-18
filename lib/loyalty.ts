@@ -30,7 +30,7 @@ export async function creditPayment(guestId: string | undefined, paise: number, 
   if (!guestId) return;
   try {
     await guestStore.update(guestId, profile => {
-      if (profile.loyalty) addSpend(profile.loyalty, paise, ref);
+      if (profile.loyalty && profile.account) addSpend(profile.loyalty, paise, ref);
     });
   } catch (error) {
     console.error('[loyalty] could not credit payment', ref, error);
