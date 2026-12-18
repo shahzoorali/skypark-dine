@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { CONSENT_COOKIE, GUEST_COOKIE, guestStore } from '@/lib/guests';
-import { STATE_COOKIE, exchangeCode, safeReturnTo } from '@/lib/googleAuth';
+import { STATE_COOKIE, exchangeCode, publicOrigin, safeReturnTo } from '@/lib/googleAuth';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,7 +14,7 @@ export async function GET(request: Request) {
   try { saved = JSON.parse(jar.get(STATE_COOKIE)?.value ?? '{}'); } catch { /* treated as missing */ }
   jar.delete(STATE_COOKIE);
   const back = (extra = '') => {
-    const target = new URL(safeReturnTo(saved.returnTo), url.origin);
+    const target = new URL(safeReturnTo(saved.returnTo), publicOrigin(request));
     if (extra) target.searchParams.set('signin', extra);
     return NextResponse.redirect(target);
   };

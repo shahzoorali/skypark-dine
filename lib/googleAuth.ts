@@ -17,11 +17,15 @@ export function googleConfigured(): boolean {
 }
 
 /** Production uses the fixed public address; development uses whatever host served the request. */
-export function redirectUri(request: Request): string {
-  const base = process.env.NODE_ENV === 'production' && process.env.PUBLIC_BASE_URL
+export function publicOrigin(request: Request): string {
+  // Behind Amplify the request URL is the internal localhost:3000, never the guest's address.
+  return process.env.NODE_ENV === 'production' && process.env.PUBLIC_BASE_URL
     ? process.env.PUBLIC_BASE_URL.replace(/\/$/, '')
     : new URL(request.url).origin;
-  return `${base}/api/auth/google/callback`;
+}
+
+export function redirectUri(request: Request): string {
+  return `${publicOrigin(request)}/api/auth/google/callback`;
 }
 
 export function authUrl(request: Request, state: string): string {
