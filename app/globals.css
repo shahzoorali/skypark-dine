@@ -1667,3 +1667,22 @@ a.card:active { transform: scale(0.985); }
 .hsearch__all { display: block; padding: 10px 8px; text-align: center; font-weight: 700; color: var(--skypark-orange); text-decoration: none; }
 .hsearch__none { margin: 10px 4px 0; font-size: 14px; color: var(--fg-on-inverse-2); }
 .hsearch__item:hover, .hsearch__item:hover * { text-decoration: none; }
+
+/* ── Google sign-in ── */
+.account { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 16px; padding: 10px 14px; border-radius: 14px; background: #1E1E1E; border: 1px solid rgba(245,240,232,.12); color: var(--fg-on-inverse); font-size: 14px; }
+.account__pic { border-radius: 50%; }
+.account__hi { font-weight: 700; }
+.account__email { opacity: .6; font-size: 12px; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+.account__out { background: none; border: 0; color: var(--skypark-orange); font: inherit; cursor: pointer; padding: 6px; }
+.account--out { flex-direction: column; align-items: stretch; text-align: center; }
+.gbtn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; border-radius: 999px; background: #fff; color: #1f1f1f; font-weight: 600; text-decoration: none; }
+.account__why { margin: 0; font-size: 12px; opacity: .65; }
+
+/* ── Privacy / legal pages ── */
+.legal { padding: 8px 20px 48px; max-width: 720px; margin: 0 auto; color: var(--fg-on-inverse); line-height: 1.55; font-size: 15px; }
+.legal h1 { font-size: 26px; margin: 8px 0 4px; }
+.legal h2 { font-size: 18px; margin: 26px 0 8px; color: var(--skypark-orange); }
+.legal ul { padding-left: 20px; }
+.legal li { margin-bottom: 8px; }
+.legal__updated { opacity: .6; font-size: 13px; margin-top: 0; }
+.privacy-footer-link { color: inherit; opacity: .7; font-size: 13px; }

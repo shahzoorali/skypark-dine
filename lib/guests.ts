@@ -17,6 +17,8 @@ import { readDoc, updateDoc } from '@/lib/docStore';
  */
 
 import { randomUUID } from 'node:crypto';
+import { giftThresholdPaise } from '@/config/loyalty';
+const loyaltyGiftPaise = () => giftThresholdPaise;
 import type { Menu, MenuItem } from '@/lib/menu';
 import { slugify } from '@/lib/photos';
 
@@ -46,6 +48,8 @@ export interface GuestProfile {
   visits: number;
   /** Reserved for verified phone linking (WhatsApp OTP), not collected yet. */
   phone?: string;
+  /** Set when the guest signs in with Google: the same profile on any phone. */
+  account?: { provider: 'google'; sub: string; email: string; name?: string; picture?: string; linkedAt: string };
   favourites: string[];
   /** Dish slug -> interest score (views 1, AI waiter mentions 2). */
   interest: Record<string, number>;
@@ -103,6 +107,12 @@ export interface GuestStore {
    */
   update<R>(id: string, fn: (profile: GuestProfile) => R): Promise<R | undefined>;
   remove(id: string): Promise<void>;
+  /**
+   * Signs a guest in: returns the id of the profile that owns this Google
+   * account, folding the phone's anonymous profile into it, or attaching the
+   * account to the phone's profile on first sign-in.
+   */
+  signIn(currentId: string | undefined, account: NonNullable<GuestProfile['account']>): Promise<string>;
 }
 
 // ── Dev JSON-file store ─────────────────────────────────────────
@@ -136,7 +146,56 @@ export const guestStore: GuestStore = {
   remove(id) {
     return write(all => { delete all[id]; });
   },
+  signIn(currentId, account) {
+    return updateDoc<Record<string, GuestProfile>, string>(DOC, () => ({}), all => {
+      const owner = Object.values(all).find(p => p.account?.provider === account.provider && p.account.sub === account.sub);
+      const current = currentId ? all[currentId] : undefined;
+      if (owner) {
+        owner.account = { ...account, linkedAt: owner.account!.linkedAt };
+        if (current && current.id !== owner.id && !current.account) {
+          mergeInto(owner, current);
+          delete all[current.id];
+        }
+        return owner.id;
+      }
+      // First sign-in: keep this phone's profile (or start one) and attach the account.
+      // A phone profile already tied to another Google account is left alone.
+      const target = current && !current.account ? current : newProfile();
+      target.account = account;
+      all[target.id] = target;
+      return target.id;
+    });
+  },
 };
+
+/** Adds everything from `from` (a phone's anonymous profile) to `into`. */
+function mergeInto(into: GuestProfile, from: GuestProfile) {
+  into.visits += Math.max(0, from.visits - 1);
+  if (Date.parse(from.lastSeenAt) > Date.parse(into.lastSeenAt)) into.lastSeenAt = from.lastSeenAt;
+  if (Date.parse(from.createdAt) < Date.parse(into.createdAt)) into.createdAt = from.createdAt;
+  into.favourites = [...new Set([...into.favourites, ...from.favourites])];
+  for (const [slug, n] of Object.entries(from.interest)) into.interest[slug] = (into.interest[slug] ?? 0) + n;
+  into.recentlyViewed = [...new Set([...from.recentlyViewed, ...into.recentlyViewed])].slice(0, 30);
+  into.orders = [...(into.orders ?? []), ...(from.orders ?? [])].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 50);
+  into.ratings = { ...into.ratings, ...from.ratings };
+  const a = into.loyalty, b = from.loyalty;
+  if (b && !a) into.loyalty = b;
+  else if (a && b) {
+    // Spend toward the current card adds up; a full card's worth becomes a gift.
+    const threshold = loyaltyGiftPaise();
+    let spend = (a.spendPaise ?? 0) + (b.spendPaise ?? 0);
+    let gifts = (a.giftsToOpen ?? 0) + (b.giftsToOpen ?? 0);
+    while (threshold > 0 && spend >= threshold) { spend -= threshold; gifts++; }
+    a.spendPaise = spend;
+    a.giftsToOpen = gifts;
+    a.totalSpendPaise = (a.totalSpendPaise ?? 0) + (b.totalSpendPaise ?? 0);
+    a.rewardsAvailable += b.rewardsAvailable;
+    a.rewardsRedeemed += b.rewardsRedeemed;
+    a.history = [...a.history, ...b.history].sort((x, y) => x.at.localeCompare(y.at)).slice(-200);
+    a.personal = { ...b.personal, ...a.personal };
+    if (Date.parse(b.joinedAt) < Date.parse(a.joinedAt)) a.joinedAt = b.joinedAt;
+  }
+}
 
 // ── Profile logic ───────────────────────────────────────────────
 

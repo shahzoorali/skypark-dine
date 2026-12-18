@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { getMenu } from '@/lib/petpooja';
 import { MenuHeader } from '@/components/MenuHeader';
 import { AiWaiter } from '@/components/AiWaiter';
-import { ConsentNotice, ForYou, PrivacyControl } from '@/components/Guest';
+import { AccountBar, ConsentNotice, ForYou, PrivacyControl } from '@/components/Guest';
 import { LoyaltyTeaser } from '@/components/Loyalty';
 import { waiterDishes } from '@/lib/waiter';
 import { categoryTiles, withQuery } from '@/lib/categories';
@@ -55,6 +55,7 @@ export default async function HomePage({
       <HomeSearch dishes={searchDishes} table={table} />
 
       <ConsentNotice />
+      <AccountBar />
       <ForYou table={table} />
       <LoyaltyTeaser />
 
@@ -102,6 +103,8 @@ export default async function HomePage({
         {menu.source === 'mock' ? ' · Sample data — not live' : null}
         <br />
         <PrivacyControl />
+        <br />
+        <Link href="/privacy" className="privacy-footer-link">Privacy policy</Link>
       </p>
     </main>
   );

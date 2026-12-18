@@ -29,6 +29,8 @@ interface LastTimeItem {
 
 interface GuestState {
   consent: Consent | 'loading';
+  googleSignIn?: boolean;
+  account?: { email: string; name?: string; picture?: string };
   returning: boolean;
   favourites: string[];
   ratings: Record<string, 1 | -1>;
@@ -43,6 +45,7 @@ interface GuestApi extends GuestState {
   toggleFavourite: (dishSlug: string) => Promise<void>;
   rate: (dishSlug: string, value: 1 | -1) => Promise<void>;
   reload: () => Promise<void>;
+  signOut: () => Promise<void>;
   forget: () => Promise<void>;
 }
 
@@ -63,6 +66,8 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
       const data = await response.json();
       setState({
         consent: data.consent,
+        googleSignIn: Boolean(data.googleSignIn),
+        account: data.account,
         returning: Boolean(data.returning),
         favourites: data.favourites ?? [],
         ratings: data.ratings ?? {},
@@ -114,6 +119,10 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
       await post({ event: same ? 'unrate' : value === 1 ? 'like' : 'dislike', dishSlug }).catch(() => {});
     },
     reload: load,
+    async signOut() {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      await load();
+    },
     async forget() {
       await fetch('/api/guest', { method: 'DELETE' });
       await post({ consent: 'no' });
@@ -306,6 +315,55 @@ export function RateDishes({ refresh = false }: { refresh?: boolean }) {
         ))}
       </ul>
       <p className="order__fine">Helps us suggest dishes you will love next time.</p>
+    </div>
+  );
+}
+
+/** "Sign in with Google" so the profile follows the guest to any phone. */
+export function AccountBar() {
+  const guest = useGuest();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('signin')) return;
+    // Read once from the address bar after Google sends the guest back.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setFailed(url.searchParams.get('signin') === 'failed');
+    url.searchParams.delete('signin');
+    window.history.replaceState(null, '', url);
+  }, []);
+  if (guest.consent === 'loading' || !guest.googleSignIn) return null;
+
+  if (guest.account) {
+    const first = guest.account.name?.split(' ')[0] ?? guest.account.email;
+    return (
+      <div className="account" aria-label="Your account">
+        {guest.account.picture ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className="account__pic" src={guest.account.picture} alt="" width={28} height={28} referrerPolicy="no-referrer" />
+        ) : null}
+        <span className="account__hi">Hi {first}</span>
+        <span className="account__email">{guest.account.email}</span>
+        <button type="button" className="account__out" onClick={() => guest.signOut()}>Sign out</button>
+      </div>
+    );
+  }
+
+  const here = typeof window === 'undefined' ? '/' : window.location.pathname + window.location.search;
+  return (
+    <div className="account account--out">
+      <a className="gbtn" href={`/api/auth/google?returnTo=${encodeURIComponent(here)}`}>
+        <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+          <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/>
+          <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>
+          <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/>
+          <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/>
+        </svg>
+        Sign in with Google
+      </a>
+      <p className="account__why">
+        {failed ? 'Sign-in didn’t go through. Please try again.' : 'Keeps your orders, favourites and loyalty card on any phone. We only use your name and email.'}{' '}<Link href="/privacy">Privacy</Link>
+      </p>
     </div>
   );
 }

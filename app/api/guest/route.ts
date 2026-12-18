@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers';
+import { googleConfigured } from '@/lib/googleAuth';
 import { getMenu } from '@/lib/petpooja';
 import { slugify } from '@/lib/photos';
 import type { MenuItem } from '@/lib/menu';
@@ -42,7 +43,7 @@ function card(item: MenuItem) {
 export async function GET() {
   const jar = await cookies();
   const consent = jar.get(CONSENT_COOKIE)?.value;
-  if (consent !== 'yes') return Response.json({ consent: consent === 'no' ? 'no' : 'unset' });
+  if (consent !== 'yes') return Response.json({ consent: consent === 'no' ? 'no' : 'unset', googleSignIn: googleConfigured() });
 
   const profile = touch((await currentProfile(true))!);
   await guestStore.save(profile);
@@ -62,6 +63,8 @@ export async function GET() {
     : undefined;
   return Response.json({
     consent: 'yes',
+    googleSignIn: googleConfigured(),
+    account: profile.account ? { email: profile.account.email, name: profile.account.name, picture: profile.account.picture } : undefined,
     returning: profile.visits > 1,
     visits: profile.visits,
     favourites: profile.favourites,

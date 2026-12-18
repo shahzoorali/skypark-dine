@@ -1,0 +1,78 @@
+import Link from 'next/link';
+
+export const metadata = { title: 'Privacy — SKYPARK CAFE' };
+
+const UPDATED = '18 December 2026';
+
+export default function PrivacyPage() {
+  return (
+    <main className="app dish">
+      <header className="dish__bar">
+        <Link href="/" className="dish__back" aria-label="Back to home">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5 8 12l7 7" /></svg>
+          Home
+        </Link>
+        <span className="dish__crumb">Privacy</span>
+      </header>
+      <article className="legal">
+        <h1>Privacy policy</h1>
+        <p className="legal__updated">Last updated {UPDATED}</p>
+        <p>
+          This is how Skypark Cafe (Banjara Hills, Hyderabad) handles your information when you use this menu and
+          ordering app at app.skyparkcafe.in. We follow India&apos;s Digital Personal Data Protection Act, 2023: we
+          collect only what we need, tell you why, and let you remove it.
+        </p>
+
+        <h2>What we collect</h2>
+        <ul>
+          <li><strong>Without signing in, only if you tap &ldquo;Yes, personalise&rdquo;:</strong> a random ID stored in a cookie on your phone, the dishes you look at, favourite, order and rate, and your visit count. No name or number.</li>
+          <li><strong>If you sign in with Google:</strong> your name, email address and profile photo from Google, so your history and loyalty card follow you to any phone. We never see your Google password.</li>
+          <li><strong>Orders and payments:</strong> what your table orders, the bill, and the payment status. If you type a name or mobile number when ordering, it goes with the order to the kitchen.</li>
+          <li><strong>Loyalty card:</strong> how much you have paid through the app, cups, gifts and rewards. Anything you add to the back of your card (name, birthday, social handles) is optional. A card photo stays on your phone and is never uploaded.</li>
+          <li><strong>Reviews and the AI waiter:</strong> reviews you submit, and the questions you ask the AI waiter.</li>
+        </ul>
+
+        <h2>Why we use it</h2>
+        <ul>
+          <li>To take your order, send it to our kitchen and produce your bill.</li>
+          <li>To suggest dishes that fit your taste, show &ldquo;last time you had&rdquo; and &ldquo;order again&rdquo;.</li>
+          <li>To run the loyalty card and give you rewards.</li>
+          <li>To understand which dishes guests like, in totals, so we can improve the menu.</li>
+        </ul>
+        <p>We do not sell your information or use it for advertising.</p>
+
+        <h2>Who else handles it</h2>
+        <ul>
+          <li><strong>PetPooja</strong>, our billing system: your order and bill.</li>
+          <li><strong>Razorpay</strong>: processes card, UPI and netbanking payments. We never see or store your card details.</li>
+          <li><strong>Google</strong>: only when you choose to sign in with Google.</li>
+          <li><strong>Amazon Web Services</strong> (Mumbai region): hosts this app and stores the data above.</li>
+          <li><strong>Anthropic</strong>: answers AI waiter questions. It receives your question and a short summary of your taste, never your name, email or number.</li>
+        </ul>
+
+        <h2>How long we keep it</h2>
+        <p>
+          Your profile stays until you remove it. Order and payment records are kept as long as the law requires
+          for billing and tax.
+        </p>
+
+        <h2>Your choices</h2>
+        <ul>
+          <li><strong>Remove your profile:</strong> tap &ldquo;Stop personalising and forget me on this phone&rdquo; at the bottom of the home page. This deletes your profile, its history and loyalty card.</li>
+          <li><strong>Sign out:</strong> signing out of Google only makes this phone forget you; your profile stays on your account.</li>
+          <li><strong>Say no:</strong> you can use the menu and order without personalising or signing in.</li>
+          <li>To see, correct or delete anything else we hold, or to raise a concern, ask our staff at the cafe and we will respond within 30 days.</li>
+        </ul>
+
+        <h2>Cookies</h2>
+        <p>
+          We use a few cookies to remember your choice about personalising, your profile ID, your sign-in, and
+          the owner&apos;s login. We do not use advertising or tracking cookies.
+        </p>
+
+        <h2>Changes</h2>
+        <p>If we change this policy we will update the date at the top of this page.</p>
+      </article>
+    </main>
+  );
+}
