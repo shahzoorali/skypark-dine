@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "shell": "bash",
+            "command": "printf 'Project memory: docs/vault (Obsidian). Index follows; open linked notes as needed.\\n\\n'; cat \"$CLAUDE_PROJECT_DIR/docs/vault/Index.md\" 2>/dev/null || true",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -3,6 +3,7 @@ import { GUEST_COOKIE, guestStore, type GuestProfile } from '@/lib/guests';
 import {
   applyDetails, checkCode, ensureCard, isComplete, markVerified, newCode, onWhatsApp, parsePhone, prefill, sendSms, smsLive,
 } from '@/lib/profile';
+import { takeLookup } from '@/lib/profileCore';
 
 export const dynamic = 'force-dynamic';
 
@@ -62,7 +63,9 @@ export async function POST(request: Request) {
     if (profile.details?.phone?.e164 === phone.e164) return Response.json({ status: 'verified', via: profile.details.phone.verifiedVia, profile: view(profile) });
 
     // On WhatsApp → accepted with no code (and no message sent).
-    if (await onWhatsApp(phone.e164)) {
+    // Capped per guest per hour so nobody can use us to probe numbers.
+    const mayLookUp = await guestStore.update(profile.id, p => takeLookup(p));
+    if (mayLookUp && await onWhatsApp(phone.e164)) {
       const v = await guestStore.update(profile.id, p => { markVerified(p, phone.country, phone.e164, 'whatsapp'); return view(p); });
       return Response.json({ status: 'verified', via: 'whatsapp', profile: v });
     }

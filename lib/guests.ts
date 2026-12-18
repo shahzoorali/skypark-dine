@@ -1,4 +1,4 @@
-import { readDoc, updateDoc } from '@/lib/docStore';
+import { deleteDoc, listDocs, readDoc, updateDoc } from '@/lib/docStore';
 /**
  * Guest profiles.
  *
@@ -62,6 +62,8 @@ export interface GuestProfile {
   details?: ProfileDetails;
   /** A pending SMS code for the phone step. */
   phoneCheck?: PhoneCheck;
+  /** When this guest's WhatsApp lookups ran (hourly cap, lib/profileCore). */
+  waLookups?: string[];
 }
 
 export interface DayMonth { day: number; month: number }
@@ -146,58 +148,87 @@ export interface GuestStore {
   signIn(currentId: string | undefined, account: NonNullable<GuestProfile['account']>): Promise<string>;
 }
 
-// ── Dev JSON-file store ─────────────────────────────────────────
+// ── Store: one document per guest, plus a Google-account index ──
+// guest/<id>        → the profile
+// guest-sub/<sub>   → { id } of the profile that owns that Google account
+// (DynamoDB on Amplify, ./data locally.) One small item per guest keeps each
+// save cheap and far from DynamoDB's 400 KB item limit.
 
-// One document (DynamoDB on Amplify, ./data locally).
-const DOC = 'guests.json';
-const readAll = () => readDoc<Record<string, GuestProfile>>(DOC, () => ({}));
-const write = (mutate: (all: Record<string, GuestProfile>) => void) =>
-  updateDoc<Record<string, GuestProfile>, void>(DOC, () => ({}), mutate);
+const key = (id: string) => `guest/${id}`;
+const subKey = (sub: string) => `guest-sub/${sub.replace(/[^A-Za-z0-9_-]/g, '')}`;
+const VALID_ID = /^[A-Za-z0-9-]{1,64}$/;
+
+/** Runs fn on one stored profile and saves it; undefined (nothing saved) if it doesn't exist. */
+function change<R>(id: string, fn: (p: GuestProfile) => R): Promise<R | undefined> {
+  if (!VALID_ID.test(id)) return Promise.resolve(undefined);
+  return updateDoc<GuestProfile | null, R | undefined>(key(id), () => null, p => (p ? fn(p) : undefined));
+}
 
 export const guestStore: GuestStore = {
   async get(id) {
-    return (await readAll())[id];
+    if (!VALID_ID.test(id)) return undefined;
+    return (await readDoc<GuestProfile | null>(key(id), () => null)) ?? undefined;
   },
-  async all() {
-    return Object.values(await readAll());
+  all() {
+    return listDocs<GuestProfile>('guest/');
   },
   save(profile) {
-    return write(all => {
-      // A profile read before a loyalty change must not roll that change back.
-      const stored = all[profile.id]?.loyalty;
-      all[profile.id] = stored ? { ...profile, loyalty: stored } : profile;
-    });
+    return writeProfile(profile);
   },
-  update(id, fn) {
-    return updateDoc<Record<string, GuestProfile>, ReturnType<typeof fn> | undefined>(DOC, () => ({}), all => {
-      const profile = all[id];
-      return profile ? fn(profile) : undefined;
-    });
+  update: change,
+  async remove(id) {
+    if (!VALID_ID.test(id)) return;
+    const profile = await guestStore.get(id);
+    await deleteDoc(key(id));
+    // Forget the Google-account link too, if it still points here.
+    const sub = profile?.account?.sub;
+    if (sub && (await readDoc<{ id?: string } | null>(subKey(sub), () => null))?.id === id) await deleteDoc(subKey(sub));
   },
-  remove(id) {
-    return write(all => { delete all[id]; });
-  },
-  signIn(currentId, account) {
-    return updateDoc<Record<string, GuestProfile>, string>(DOC, () => ({}), all => {
-      const owner = Object.values(all).find(p => p.account?.provider === account.provider && p.account.sub === account.sub);
-      const current = currentId ? all[currentId] : undefined;
-      if (owner) {
-        owner.account = { ...account, linkedAt: owner.account!.linkedAt };
-        if (current && current.id !== owner.id && !current.account) {
-          mergeInto(owner, current);
-          delete all[current.id];
-        }
-        return owner.id;
-      }
-      // First sign-in: keep this phone's profile (or start one) and attach the account.
-      // A phone profile already tied to another Google account is left alone.
-      const target = current && !current.account ? current : newProfile();
-      target.account = account;
-      all[target.id] = target;
+  async signIn(currentId, account) {
+    const indexed = await readDoc<{ id?: string } | null>(subKey(account.sub), () => null);
+    const owner = indexed?.id ? await guestStore.get(indexed.id) : undefined;
+    const current = currentId ? await guestStore.get(currentId) : undefined;
+
+    if (owner) {
+      const anonymous = current && current.id !== owner.id && !current.account ? current : undefined;
+      await change(owner.id, p => {
+        p.account = { ...account, linkedAt: p.account?.linkedAt ?? account.linkedAt };
+        if (anonymous) mergeInto(p, anonymous);
+      });
+      if (anonymous) await guestStore.remove(anonymous.id);
+      return owner.id;
+    }
+
+    // First sign-in: keep this phone's profile (or start one) and attach the account.
+    // A phone profile already tied to another Google account is left alone.
+    const target = current && !current.account ? current : newProfile();
+    // Claim the account in the index; if another server got there first, use theirs.
+    const claimed = await updateDoc<{ id?: string }, string>(subKey(account.sub), () => ({}), idx => {
+      if (idx.id && idx.id !== indexed?.id) return idx.id;
+      idx.id = target.id;
       return target.id;
     });
+    if (claimed !== target.id) return guestStore.signIn(currentId, account);
+    if (target === current) await change(target.id, p => { p.account = account; });
+    else { target.account = account; await writeProfile(target); }
+    return target.id;
   },
 };
+
+/** Changed only through update() (atomic); a whole-profile save never rolls them back. */
+const UPDATE_ONLY = ['loyalty', 'details', 'phoneCheck', 'waLookups', 'account'] as const;
+
+/** Writes a whole profile; never rolls back the UPDATE_ONLY fields saved in the meantime. */
+function writeProfile(profile: GuestProfile): Promise<void> {
+  if (!VALID_ID.test(profile.id)) return Promise.reject(new Error('bad guest id'));
+  return updateDoc<GuestProfile, void>(key(profile.id), () => ({}) as GuestProfile, stored => {
+    // Fields only update() changes win over the copy being saved, which may be stale.
+    const kept: Partial<GuestProfile> = {};
+    for (const k of UPDATE_ONLY) if (stored[k] !== undefined) (kept as Record<string, unknown>)[k] = stored[k];
+    for (const k of Object.keys(stored)) delete (stored as unknown as Record<string, unknown>)[k];
+    Object.assign(stored, profile, kept);
+  });
+}
 
 /** Adds everything from `from` (a phone's anonymous profile) to `into`. */
 function mergeInto(into: GuestProfile, from: GuestProfile) {

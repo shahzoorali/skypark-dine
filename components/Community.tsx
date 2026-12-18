@@ -34,7 +34,7 @@ export function EventsRail({ events, live }: { events: CafeEvent[]; live: boolea
               <a href={e.url} target="_blank" rel="noopener noreferrer" className="event__link">
                 <span className="event__media">
                   {e.video ? (
-                    <video src={e.video} poster={e.poster} autoPlay muted loop playsInline preload="metadata" aria-hidden="true" />
+                    <InViewVideo src={e.video} poster={e.poster} />
                   ) : e.poster ? <img src={e.poster} alt="" loading="lazy" decoding="async" /> : null}
                   <span className="event__date">
                     <b>{d.getDate()}</b>
@@ -54,6 +54,31 @@ export function EventsRail({ events, live }: { events: CafeEvent[]; live: boolea
       </ul>
     </section>
   );
+}
+
+/**
+ * A silent looping clip that downloads and plays only while it is on screen;
+ * otherwise just its still poster. Saves mobile data on the sideways rail.
+ */
+function InViewVideo({ src, poster }: { src: string; poster?: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [started, setStarted] = useState(false);
+  useEffect(() => {
+    const video = ref.current;
+    if (!video || typeof IntersectionObserver === 'undefined') return;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const io = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && !reduce) {
+        setStarted(true);
+        video.play().catch(() => {});
+      } else {
+        video.pause();
+      }
+    }, { threshold: 0.6 });
+    io.observe(video);
+    return () => io.disconnect();
+  }, []);
+  return <video ref={ref} src={started ? src : undefined} autoPlay={started} poster={poster} muted loop playsInline preload="none" aria-hidden="true" />;
 }
 
 /* ── Shorts ── */

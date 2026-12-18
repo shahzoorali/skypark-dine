@@ -48,3 +48,4 @@ petpooja-sample.json
 
 # Dev-only review store (see lib/reviews)
 /data/
+docs/vault/.obsidian/

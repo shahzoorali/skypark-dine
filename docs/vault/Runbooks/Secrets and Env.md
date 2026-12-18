@@ -1,0 +1,22 @@
+# Secrets and Env
+
+Names only — never write values in the vault. Amplify settings are split between **app level** and **branch level** (`main`). Only names matching the `amplify.yml` whitelist reach the server: `MENU_SOURCE|MENU_CACHE_TTL_MS|PETPOOJA_*|ORDERING_MODE|OWNER_PASSWORD|OWNER_SESSION_SECRET|RAZORPAY_*|PUBLIC_BASE_URL|DATA_DIR|DOCS_TABLE|DOCS_REGION|REVIEWS_AUTO_APPROVE|GOOGLE_CLIENT_ID|GOOGLE_CLIENT_SECRET|WA_CHECK_URL|WA_CHECK_TOKEN|SMS_*`. `NEXT_PUBLIC_*` are baked in at build.
+
+| Name | Used by | On Amplify? |
+|---|---|---|
+| MENU_SOURCE, MENU_CACHE_TTL_MS, PETPOOJA_APP_KEY/APP_SECRET/ACCESS_TOKEN/REST_ID/DEFAULT_TABLE_NO | [[Menu and PetPooja]] | yes |
+| PETPOOJA_ORDER_BASE_URL, PETPOOJA_PLATFORM_ID/NAME, PETPOOJA_CALLBACK_SECRET, PETPOOJA_MENU_ENDPOINT | [[Table Ordering]] | yes (MENU_ENDPOINT local only) |
+| ORDERING_MODE | [[Table Ordering]] | yes (`mock`) |
+| NEXT_PUBLIC_ENABLE_ORDERING, NEXT_PUBLIC_ENABLE_TABLE_NUMBERS | flags | yes |
+| OWNER_PASSWORD, OWNER_SESSION_SECRET | [[Owner Dashboard]] | password yes; session secret not set |
+| RAZORPAY_KEY_ID/KEY_SECRET/WEBHOOK_SECRET | [[Payments and Razorpay]] | **no — keys pending** |
+| PUBLIC_BASE_URL | [[Google Sign-in]], links | yes |
+| DOCS_TABLE, DOCS_REGION | [[DynamoDB Document Store]] | yes |
+| GOOGLE_CLIENT_ID/SECRET | [[Google Sign-in]] | yes (app level) |
+| WA_CHECK_URL, WA_CHECK_TOKEN | [[Phone Verification]] | yes (app level) |
+| SMS_MODE, SMS_REGION, SMS_SENDER_ID, SMS_DLT_ENTITY_ID, SMS_DLT_TEMPLATE_ID | [[SMS and DLT]] | **no** (test mode) |
+| ANTHROPIC_API_KEY | [[AI Waiter]] | **no, and not whitelisted** |
+| LOYALTY_STAFF_PIN, LOYALTY_DEMO | [[Loyalty Card]] | **no, and not whitelisted** |
+| REVIEWS_AUTO_APPROVE, DATA_DIR | dev | no |
+
+EC2 secrets: `WA_CHECK_TOKEN` in `/home/ubuntu/shahzoor/wa.skyparkcafe.in/.env`, Baileys session in `./auth/`. SSH key file is on the owner's PC (`D:/Shahzoor/…pem`), never in the repo.

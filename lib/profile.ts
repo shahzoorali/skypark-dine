@@ -11,6 +11,9 @@ import { SNSClient, PublishCommand } from '@aws-sdk/client-sns';
 import { getCountries, getCountryCallingCode, parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js/max';
 import type { DayMonth, GuestProfile, ProfileDetails } from '@/lib/guests';
 import { newCard } from '@/lib/loyalty';
+import { isComplete } from '@/lib/profileCore';
+
+export { isComplete };
 
 export const DIETS = ['Vegetarian', 'Eggetarian', 'Non-vegetarian', 'Jain', 'Vegan'] as const;
 export const ALLERGIES = ['Nuts', 'Peanuts', 'Dairy', 'Gluten', 'Eggs', 'Soy', 'Shellfish', 'Sesame'] as const;
@@ -32,9 +35,6 @@ export function countries(): Country[] {
   return list;
 }
 
-export function isComplete(d: ProfileDetails | undefined): boolean {
-  return !!(d?.firstName && d.lastName && d.birthday && d.gender && d.phone);
-}
 
 /** First / last name from Google, to start the guest off (they still confirm both). */
 export function prefill(profile: GuestProfile) {

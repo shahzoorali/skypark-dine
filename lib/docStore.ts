@@ -1,6 +1,6 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { ConditionalCheckFailedException, DynamoDBClient, GetItemCommand, PutItemCommand } from '@aws-sdk/client-dynamodb';
+import { ConditionalCheckFailedException, DeleteItemCommand, DynamoDBClient, GetItemCommand, PutItemCommand, ScanCommand } from '@aws-sdk/client-dynamodb';
 import { dataFile } from '@/lib/dataDir';
 
 /**
@@ -66,6 +66,8 @@ export function updateDoc<T, R>(name: string, fallback: () => T, fn: (doc: T) =>
     for (let attempt = 0; attempt < 6; attempt++) {
       const { value, version } = await load(name, fallback);
       const result = await fn(value);
+      // A missing document whose fallback is null stays missing (nothing to save).
+      if (value === null || value === undefined) return result;
       if (await save(name, value, version)) return result;
       await new Promise(r => setTimeout(r, 40 + Math.random() * 120));
     }
@@ -73,4 +75,39 @@ export function updateDoc<T, R>(name: string, fallback: () => T, fn: (doc: T) =>
   });
   queues.set(name, run.catch(() => undefined));
   return run;
+}
+
+export async function deleteDoc(name: string): Promise<void> {
+  if (TABLE) {
+    await db().send(new DeleteItemCommand({ TableName: TABLE, Key: { pk: { S: name } } }));
+    return;
+  }
+  await fs.rm(dataFile(name), { force: true });
+}
+
+/** Every document whose name starts with `prefix` (e.g. "guest/"). Owner tools only: it scans. */
+export async function listDocs<T>(prefix: string): Promise<T[]> {
+  if (TABLE) {
+    const out: T[] = [];
+    let start: Record<string, import('@aws-sdk/client-dynamodb').AttributeValue> | undefined;
+    do {
+      const page = await db().send(new ScanCommand({
+        TableName: TABLE,
+        FilterExpression: 'begins_with(pk, :p)',
+        ExpressionAttributeValues: { ':p': { S: prefix } },
+        ProjectionExpression: 'body',
+        ExclusiveStartKey: start,
+      }));
+      for (const item of page.Items ?? []) {
+        const value = JSON.parse(item.body?.S ?? 'null');
+        if (value !== null) out.push(value);
+      }
+      start = page.LastEvaluatedKey;
+    } while (start);
+    return out;
+  }
+  const dir = dataFile(prefix);
+  const names = await fs.readdir(dir).catch(() => [] as string[]);
+  const docs = await Promise.all(names.filter(n => !n.endsWith('.tmp')).map(n => fs.readFile(path.join(dir, n), 'utf8').then(t => JSON.parse(t) as T).catch(() => null)));
+  return docs.filter((d): d is Awaited<T> => d !== null) as T[];
 }

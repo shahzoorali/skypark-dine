@@ -4,7 +4,7 @@ import {
   CONSENT_COOKIE, GUEST_COOKIE, type GuestProfile, type LoyaltyCard,
   guestStore,
 } from '@/lib/guests';
-import { isComplete } from '@/lib/profile';
+import { isComplete } from '@/lib/profileCore';
 import { addSpend, cardView as view, cleanPersonal, demoEnabled, newCard, rules } from '@/lib/loyalty';
 
 export const dynamic = 'force-dynamic';
@@ -46,8 +46,9 @@ export async function GET() {
     // Signed out: show the offer, never the card.
     return Response.json({ member: false, signedIn: false, ...rules() });
   }
-  if (!profile.loyalty) {
-    // The card comes with a finished profile (/profile).
+  // The card comes with a finished profile (/profile). Older cards stay saved
+  // (and keep collecting from payments) but are locked until it's finished.
+  if (!profile.loyalty || !isComplete(profile.details)) {
     return Response.json({ member: false, signedIn: true, needsProfile: !isComplete(profile.details), ...rules() });
   }
   return Response.json(view(profile), { headers: { 'Cache-Control': 'no-store' } });
@@ -90,6 +91,9 @@ export async function POST(request: Request) {
   }
 
   const id = existing.id;
+  if (!isComplete(existing.details)) {
+    return Response.json({ error: 'Finish your profile to use the card.', needsProfile: true }, { status: 409 });
+  }
 
   if (body.action === 'demo-spend') {
     if (!demoEnabled()) return Response.json({ error: 'Not available.' }, { status: 404 });
