@@ -16,6 +16,8 @@ export type CafeEvent = {
   venue: string;
   area?: string;
   poster?: string;
+  /** Looping clip (ravist uploads some posters as MP4). */
+  video?: string;
   artists: string[];
   price?: string;
   url: string;
@@ -41,6 +43,8 @@ type RavistEvent = {
   venue?: { name?: string; area?: string };
   artists?: { name?: string }[];
   posterUrl?: string;
+  posterFrameUrl?: string;
+  featuredImageUrl?: string;
   ticketLink?: string;
   entryPrice?: string;
   isCancelled?: boolean;
@@ -88,15 +92,27 @@ async function fetchEvents(): Promise<EventsResult> {
         startTime: e.startTime || undefined,
         venue: e.venue?.name ?? 'Hyderabad',
         area: e.venue?.area,
-        poster: e.posterUrl || undefined,
+        ...media(e),
         artists: (e.artists ?? []).map(a => a.name ?? '').filter(Boolean),
         price: e.entryPrice || undefined,
-        url: e.ticketLink || SOURCE,
+        // The event's own ravist page (tickets, lineup, map); ids are hex.
+        url: /^[a-f0-9]{24}$/i.test(e._id) ? `${SOURCE}/event/${e._id}` : SOURCE,
       }));
     return events.length ? { events, live: true } : { events: FALLBACK, live: false };
   } catch {
     return { events: FALLBACK, live: false };
   }
+}
+
+const isVideo = (u?: string) => !!u && /\.(mp4|webm|mov)(\?|$)/i.test(u);
+const abs = (u?: string) => (u ? new URL(u, 'https://ravist.in').href : undefined);
+
+/** Poster image and, when ravist has one, a video (an MP4 poster or featured clip). */
+function media(e: RavistEvent): { poster?: string; video?: string } {
+  const all = [e.featuredImageUrl, e.posterUrl].filter(Boolean) as string[];
+  const video = all.find(isVideo);
+  const still = [e.posterFrameUrl, ...all].find(u => u && !isVideo(u));
+  return { poster: abs(still), video: abs(video) };
 }
 
 /** Rebuild the RSC stream from self.__next_f.push chunks and pull the events array. */

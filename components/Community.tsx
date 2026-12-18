@@ -33,7 +33,9 @@ export function EventsRail({ events, live }: { events: CafeEvent[]; live: boolea
             <li key={e.id} className="event">
               <a href={e.url} target="_blank" rel="noopener noreferrer" className="event__link">
                 <span className="event__media">
-                  {e.poster ? <img src={e.poster} alt="" loading="lazy" decoding="async" /> : null}
+                  {e.video ? (
+                    <video src={e.video} poster={e.poster} autoPlay muted loop playsInline preload="metadata" aria-hidden="true" />
+                  ) : e.poster ? <img src={e.poster} alt="" loading="lazy" decoding="async" /> : null}
                   <span className="event__date">
                     <b>{d.getDate()}</b>
                     {d.toLocaleString('en-IN', { month: 'short' })}

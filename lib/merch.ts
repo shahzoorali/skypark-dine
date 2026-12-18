@@ -13,7 +13,16 @@ export type MerchItem = {
   image: string | null;
   family: string | null;
   inStock: boolean;
+  /** The product on allthatshop.in (where it is bought). */
   url: string;
+  slug: string;
+  brand: string | null;
+  description: string | null;
+  /** Every photo, main first. */
+  images: string[];
+  video: string | null;
+  colors: { name: string; hex: string | null; image: string | null }[];
+  sizes: string[];
 };
 
 export type MerchResult = { items: MerchItem[]; live: boolean };
@@ -70,6 +79,17 @@ async function fetchMerch(): Promise<MerchResult> {
         family: str(p.family, 30),
         inStock: p.inStock !== false && p.purchasable !== false,
         url: `${SHOP_URL}/product/${slug}`,
+        slug,
+        brand: str(p.brand, 40),
+        description: str(p.description, 2000),
+        images: [...new Set([p.image_url, p.secondary_image_url, ...(Array.isArray(p.gallery) ? p.gallery : [])].map(https).filter((u): u is string => !!u))].slice(0, 12),
+        video: https(p.galleryVideoUrl),
+        colors: (Array.isArray(p.availableColors) ? p.availableColors : []).flatMap((c: { name?: unknown; hex?: unknown; imageUrl?: unknown }) => {
+          const name = str(c?.name, 30);
+          const hex = str(c?.hex, 9);
+          return name ? [{ name, hex: hex && /^#[0-9a-f]{3,8}$/i.test(hex) ? hex : null, image: https(c.imageUrl) }] : [];
+        }).slice(0, 20),
+        sizes: (Array.isArray(p.availableSizes) ? p.availableSizes : []).map((z: unknown) => str(typeof z === 'object' && z ? (z as { name?: unknown }).name : z, 20)).filter((z: string | null): z is string => !!z).slice(0, 20),
       }];
     });
     // In-stock first; otherwise keep the shop's own order.
@@ -78,4 +98,8 @@ async function fetchMerch(): Promise<MerchResult> {
   } catch {
     return { items: [], live: false };
   }
+}
+
+export async function findMerch(slug: string): Promise<MerchItem | undefined> {
+  return (await getMerch()).items.find(i => i.slug === slug);
 }
