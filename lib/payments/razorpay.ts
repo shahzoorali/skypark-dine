@@ -2,24 +2,54 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 
 /**
  * Razorpay, called directly over its REST API (no SDK needed for two calls).
- * Server-side only: RAZORPAY_KEY_SECRET must never reach the browser.
+ * Server-side only: key secrets must never reach the browser.
  *
- * Use rzp_test_… keys until a test payment has gone through end to end.
+ * Two sets of keys, picked by ORDERING_MODE:
+ * - live  → RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET / RAZORPAY_WEBHOOK_SECRET (rzp_live_…)
+ * - mock or off → RAZORPAY_TEST_KEY_ID / RAZORPAY_TEST_KEY_SECRET / RAZORPAY_TEST_WEBHOOK_SECRET (rzp_test_…)
+ * Live keys are never used for test orders, and test keys never for real
+ * ones: a key of the wrong kind counts as not set (payment falls back to the
+ * counter, or to the simulated payment in mock mode).
  */
+export type KeySet = { kind: 'live' | 'test'; id: string; secret: string; webhookSecret?: string; problem?: string };
+
+const liveOrdering = () => process.env.ORDERING_MODE === 'live';
+
+function set(kind: 'live' | 'test'): KeySet {
+  const p = kind === 'live' ? 'RAZORPAY_' : 'RAZORPAY_TEST_';
+  const id = process.env[`${p}KEY_ID`] ?? '';
+  const secret = process.env[`${p}KEY_SECRET`] ?? '';
+  const webhookSecret = process.env[`${p}WEBHOOK_SECRET`] || undefined;
+  const wrong = id && !id.startsWith(kind === 'live' ? 'rzp_live_' : 'rzp_test_');
+  return { kind, id, secret, webhookSecret, problem: wrong ? `${p}KEY_ID is not a ${kind} key (should start rzp_${kind}_)` : undefined };
+}
+
+/** The keys this server uses now, for its ordering mode. */
+export function activeKeys(): KeySet {
+  return set(liveOrdering() ? 'live' : 'test');
+}
+
 export function razorpayConfigured(): boolean {
-  return Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
+  const k = activeKeys();
+  return Boolean(k.id && k.secret && !k.problem);
 }
 
 export function razorpayKeyId(): string {
-  return process.env.RAZORPAY_KEY_ID ?? '';
+  return razorpayConfigured() ? activeKeys().id : '';
 }
+
+/** Both sets, for checking signatures (a payment may finish just after the mode changes). */
+const secrets = (field: 'secret' | 'webhookSecret') =>
+  [set('live'), set('test')].filter(k => !k.problem).map(k => k[field]).filter((s): s is string => !!s);
 
 export async function createRazorpayOrder(input: {
   amountPaise: number;
   receipt: string;
   notes: Record<string, string>;
 }): Promise<{ id: string; amount: number; currency: string }> {
-  const auth = Buffer.from(`${process.env.RAZORPAY_KEY_ID}:${process.env.RAZORPAY_KEY_SECRET}`).toString('base64');
+  if (!razorpayConfigured()) throw new Error('Razorpay keys for this ordering mode are not set');
+  const keys = activeKeys();
+  const auth = Buffer.from(`${keys.id}:${keys.secret}`).toString('base64');
   const response = await fetch('https://api.razorpay.com/v1/orders', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Basic ${auth}` },
@@ -45,16 +75,12 @@ function safeEqualHex(a: string, b: string): boolean {
 
 /** Checkout's success handler signature: HMAC-SHA256(order_id|payment_id, key secret). */
 export function checkoutSignatureValid(orderId: string, paymentId: string, signature: string): boolean {
-  const secret = process.env.RAZORPAY_KEY_SECRET;
-  if (!secret || !orderId || !paymentId || !signature) return false;
-  const expected = createHmac('sha256', secret).update(`${orderId}|${paymentId}`).digest('hex');
-  return safeEqualHex(expected, signature);
+  if (!orderId || !paymentId || !signature) return false;
+  return secrets('secret').some(secret => safeEqualHex(createHmac('sha256', secret).update(`${orderId}|${paymentId}`).digest('hex'), signature));
 }
 
-/** Webhook signature: HMAC-SHA256(raw body, webhook secret). */
+/** Webhook signature: HMAC-SHA256(raw body, webhook secret) — Razorpay's test and live webhooks each have their own. */
 export function webhookSignatureValid(rawBody: string, signature: string): boolean {
-  const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
-  if (!secret || !signature) return false;
-  const expected = createHmac('sha256', secret).update(rawBody).digest('hex');
-  return safeEqualHex(expected, signature);
+  if (!signature) return false;
+  return secrets('webhookSecret').some(secret => safeEqualHex(createHmac('sha256', secret).update(rawBody).digest('hex'), signature));
 }

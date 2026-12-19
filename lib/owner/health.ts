@@ -1,3 +1,4 @@
+import { activeKeys } from '@/lib/payments/razorpay';
 import { ConverseCommand } from '@aws-sdk/client-bedrock-runtime';
 import { GetSMSSandboxAccountStatusCommand, SNSClient } from '@aws-sdk/client-sns';
 import { readDoc, updateDoc } from '@/lib/docStore';
@@ -100,18 +101,22 @@ async function ordering(seen: Seen) {
 }
 
 async function razorpay(seen: Seen) {
-  const id = process.env.RAZORPAY_KEY_ID, secret = process.env.RAZORPAY_KEY_SECRET;
-  if (!id || !secret) return { status: 'off' as Status, detail: 'Razorpay keys not set — online payment is off' };
-  const kind = id.startsWith('rzp_live_') ? 'live' : id.startsWith('rzp_test_') ? 'test' : 'unknown';
+  const keys = activeKeys();
+  const which = `${keys.kind === 'live' ? 'live' : 'test'} keys (ordering ${process.env.ORDERING_MODE || 'off'})`;
+  if (keys.problem) return { status: 'fail' as Status, detail: `${keys.problem} — online payment is off` };
+  const { id, secret } = keys;
+  if (!id || !secret) return { status: 'off' as Status, detail: `Razorpay ${which} not set — online payment is off${keys.kind === 'test' ? ' (simulated payments in mock mode)' : ''}` };
+  const kind = keys.kind;
   const res = await fetch('https://api.razorpay.com/v1/payments?count=1', {
     headers: { authorization: `Basic ${Buffer.from(`${id}:${secret}`).toString('base64')}` },
     cache: 'no-store',
     signal: AbortSignal.timeout(8000),
   });
-  const hook = `webhook ${process.env.RAZORPAY_WEBHOOK_SECRET ? `set, last ${ago(seen['razorpay-webhook']?.at)}` : 'secret not set'}`;
+  const hook = `webhook ${keys.webhookSecret ? `${keys.webhookSecret.length < 32 ? 'secret set but short (use 32+ characters)' : 'set'}, last ${ago(seen['razorpay-webhook']?.at)}` : 'secret not set'}`;
   if (res.status === 401) return { status: 'fail' as Status, detail: `Razorpay rejected the ${kind} keys` };
   if (!res.ok) return { status: 'warn' as Status, detail: `Razorpay answered HTTP ${res.status} · ${hook}` };
-  return { status: kind === 'live' ? 'ok' as Status : 'warn' as Status, detail: `${kind === 'live' ? 'Live' : 'Test'} keys accepted · ${hook}` };
+  const weak = !keys.webhookSecret || keys.webhookSecret.length < 32;
+  return { status: weak ? 'warn' as Status : 'ok' as Status, detail: `Using ${which} — accepted · ${hook}` };
 }
 
 async function google() {
@@ -162,8 +167,10 @@ const SETTINGS: { name: string; needed: boolean; note: string }[] = [
   { name: 'ADMIN_EMAILS', needed: true, note: 'Owners who can always sign in to admin' },
   { name: 'OWNER_SESSION_SECRET', needed: false, note: 'Own key for admin sessions (else derived)' },
   { name: 'OWNER_PASSWORD', needed: false, note: 'Emergency admin password — remove once Google works' },
-  { name: 'RAZORPAY_KEY_ID', needed: false, note: 'Online payment' },
-  { name: 'RAZORPAY_WEBHOOK_SECRET', needed: false, note: 'Payment backup if the phone dies' },
+  { name: 'RAZORPAY_KEY_ID', needed: false, note: 'Online payment, live keys (used only when ordering is live)' },
+  { name: 'RAZORPAY_WEBHOOK_SECRET', needed: false, note: 'Live webhook: payment backup if the phone dies' },
+  { name: 'RAZORPAY_TEST_KEY_ID', needed: false, note: 'Online payment, test keys (ordering off or mock)' },
+  { name: 'RAZORPAY_TEST_WEBHOOK_SECRET', needed: false, note: 'Test webhook' },
   { name: 'WA_CHECK_URL', needed: false, note: 'WhatsApp number check' },
   { name: 'SMS_MODE', needed: false, note: 'live to text codes' },
   { name: 'LOYALTY_STAFF_PIN', needed: false, note: 'Staff redeem rewards' },
