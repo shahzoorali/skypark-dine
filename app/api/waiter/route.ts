@@ -1,4 +1,7 @@
-import Anthropic from '@anthropic-ai/sdk';
+import { ConverseStreamCommand, type Message } from '@aws-sdk/client-bedrock-runtime';
+import { after } from 'next/server';
+import { bedrock, BOT_MODEL } from '@/lib/bedrock';
+import { knownGuest, learnFromChat, memoryState, type MemoryState } from '@/lib/memory';
 import { getMenu } from '@/lib/petpooja';
 import { findDish } from '@/lib/dish';
 import { WAITER_INSTRUCTIONS, menuForPrompt } from '@/lib/waiter';
@@ -25,13 +28,7 @@ function throttled(ip: string): boolean {
   return recent.length > LIMIT;
 }
 
-let client: Anthropic | undefined;
-
 export async function POST(request: Request) {
-  if (!process.env.ANTHROPIC_API_KEY) {
-    return Response.json({ error: 'The AI waiter is not set up yet.' }, { status: 503 });
-  }
-
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'local';
   if (throttled(ip)) {
     return Response.json({ error: 'Let’s take a short break — try again in a few minutes.' }, { status: 429 });
@@ -47,16 +44,16 @@ export async function POST(request: Request) {
   // Only accept plain-text user/assistant turns, alternating, starting with
   // the guest — never trust a client-built history beyond that.
   const raw = Array.isArray(body.messages) ? body.messages.slice(-MAX_TURNS) : [];
-  const messages: Anthropic.Beta.BetaMessageParam[] = [];
+  const turns: { role: 'user' | 'assistant'; text: string }[] = [];
   for (const entry of raw) {
     const role = (entry as { role?: unknown })?.role;
     const text = (entry as { text?: unknown })?.text;
     if ((role !== 'user' && role !== 'assistant') || typeof text !== 'string' || !text.trim()) continue;
-    if (messages.length === 0 && role !== 'user') continue;
-    if (messages.at(-1)?.role === role) continue;
-    messages.push({ role, content: text.trim().slice(0, MAX_CHARS) });
+    if (turns.length === 0 && role !== 'user') continue;
+    if (turns.at(-1)?.role === role) continue;
+    turns.push({ role, text: text.trim().slice(0, MAX_CHARS) });
   }
-  if (messages.at(-1)?.role !== 'user') {
+  if (turns.at(-1)?.role !== 'user') {
     return Response.json({ error: 'Say something to the waiter first.' }, { status: 400 });
   }
 
@@ -67,12 +64,15 @@ export async function POST(request: Request) {
 
   // Guest profile (only with consent). Dishes they ask about count as interest.
   const jar = await cookies();
+  const guestId = jar.get(GUEST_COOKIE)?.value;
+  const profile = guestId ? await guestStore.get(guestId) : undefined;
+  // Signed-in guests: what they told us in their profile, and the bot's memory.
+  const known = profile ? knownGuest(profile, { firstTurn: turns.length === 1 }) : null;
+  const memory: MemoryState = memoryState(profile);
   let guestNote: string | null = null;
   if (jar.get(CONSENT_COOKIE)?.value === 'yes') {
-    const guestId = jar.get(GUEST_COOKIE)?.value;
-    const profile = guestId ? await guestStore.get(guestId) : undefined;
     if (profile) {
-      const question = String(messages.at(-1)!.content).toLowerCase();
+      const question = turns.at(-1)!.text.toLowerCase();
       for (const category of menu.categories) {
         for (const item of category.items) {
           if (item.name.length > 3 && question.includes(item.name.toLowerCase())) {
@@ -85,56 +85,71 @@ export async function POST(request: Request) {
     }
   }
 
-  // Volatile context goes after the cached prefix.
   const context = [
+    known,
     guestNote,
     `Current time in Hyderabad: ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', hour: 'numeric', minute: '2-digit' })}.`,
     table ? `The guest is at table ${table}.` : null,
     dish ? `The guest is looking at the page for "${dish.item.name}" (${dish.category.name}).` : null,
-  ].filter(Boolean).join(' ');
+  ].filter(Boolean).join('\n');
 
-  client ??= new Anthropic();
-  const stream = client.beta.messages.stream({
-    model: 'claude-opus-5-5',
-    max_tokens: 1024,
-    // A short chat reply; low effort keeps it quick and cheap.
-    output_config: { effort: 'low' },
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-    system: [
-      { type: 'text', text: WAITER_INSTRUCTIONS },
-      { type: 'text', text: menuForPrompt(menu), cache_control: { type: 'ephemeral' } },
-      { type: 'text', text: context },
-    ],
-    messages,
-  });
+  const messages: Message[] = turns.map(t => ({ role: t.role, content: [{ text: t.text }] }));
+  const abort = new AbortController();
+  let finishReply!: (reply: string) => void;
+  const replyDone = new Promise<string>(resolve => (finishReply = resolve));
+
+  // After the reply has gone out: quietly note anything worth remembering.
+  if (memory === 'on' && profile) {
+    after(async () => {
+      const reply = await replyDone;
+      if (!reply) return;
+      try {
+        await learnFromChat(profile.id, [...turns, { role: 'assistant', text: reply }]);
+      } catch (error) {
+        console.error('[waiter memory]', error);
+      }
+    });
+  }
 
   const encoder = new TextEncoder();
   const body$ = new ReadableStream<Uint8Array>({
     async start(controller) {
+      let reply = '';
       try {
-        for await (const event of stream) {
-          if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
-            controller.enqueue(encoder.encode(event.delta.text));
+        const response = await bedrock().send(new ConverseStreamCommand({
+          modelId: BOT_MODEL,
+          system: [{ text: WAITER_INSTRUCTIONS }, { text: menuForPrompt(menu) }, { text: context }],
+          messages,
+          // Light thinking keeps the first words quick; the budget covers it and a short reply.
+          inferenceConfig: { maxTokens: 2000 },
+          additionalModelRequestFields: { reasoning_effort: process.env.BOT_EFFORT || 'low' },
+        }), { abortSignal: abort.signal });
+        for await (const event of response.stream ?? []) {
+          const text = event.contentBlockDelta?.delta?.text;
+          if (text) {
+            reply += text;
+            controller.enqueue(encoder.encode(text));
           }
         }
-        const final = await stream.finalMessage();
-        if (final.stop_reason === 'refusal') {
+        if (!reply.trim()) {
           controller.enqueue(encoder.encode('Sorry, I can’t help with that. Can I suggest something from the menu instead?'));
         }
       } catch (error) {
-        console.error('[waiter]', error);
-        controller.enqueue(encoder.encode('\n\nSorry, I lost my train of thought. Please ask me again.'));
+        if (!abort.signal.aborted) {
+          console.error('[waiter]', error);
+          controller.enqueue(encoder.encode('\n\nSorry, I lost my train of thought. Please ask me again.'));
+        }
       } finally {
-        controller.close();
+        finishReply(reply);
+        try { controller.close(); } catch {}
       }
     },
     cancel() {
-      stream.abort();
+      abort.abort();
     },
   });
 
   return new Response(body$, {
-    headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+    headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Memory': memory },
   });
 }

@@ -35,6 +35,7 @@ export function AiWaiter({
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [memory, setMemory] = useState<'off' | 'ask' | 'on'>('off');
   const dialogRef = useRef<HTMLDialogElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -88,6 +89,8 @@ export function AiWaiter({
         const result = await response.json().catch(() => ({}));
         throw new Error(result.error ?? 'The waiter is busy right now. Please try again.');
       }
+      const state = response.headers.get('X-Memory');
+      if (state === 'ask' || state === 'on' || state === 'off') setMemory(state);
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let reply = '';
@@ -106,6 +109,15 @@ export function AiWaiter({
       setBusy(false);
       abortRef.current = null;
     }
+  }
+
+  async function answerMemory(yes: boolean) {
+    setMemory(yes ? 'on' : 'off');
+    await fetch('/api/memory', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'consent', yes }),
+    }).catch(() => {});
   }
 
   function close() {
@@ -145,6 +157,7 @@ export function AiWaiter({
                 <h2 className="chat__title">Your AI waiter</h2>
                 <p className="chat__sub">Suggestions from today’s menu. To order, tell our staff.</p>
               </div>
+              {memory === 'on' ? <Link className="chat__link" href="/memory">🧠 Memory</Link> : null}
               {turns.length ? (
                 <button type="button" className="chat__link" onClick={restart}>New chat</button>
               ) : null}
@@ -167,6 +180,15 @@ export function AiWaiter({
                 </p>
               ))}
               {error ? <p className="chat__error" role="alert">{error}</p> : null}
+              {memory === 'ask' && !busy ? (
+                <div className="chat__memory">
+                  <strong>🧠 Remember what you like for next time?</strong>
+                  <div>
+                    <button type="button" className="chat__chip chat__chip--yes" onClick={() => answerMemory(true)}>Yes, remember</button>
+                    <button type="button" className="chat__chip" onClick={() => answerMemory(false)}>Not now</button>
+                  </div>
+                </div>
+              ) : null}
             </div>
 
             {!busy && (turns.length === 0 || turns.at(-1)?.role === 'assistant') ? (

@@ -15,8 +15,8 @@ Names only — never write values in the vault. Amplify settings are split betwe
 | GOOGLE_CLIENT_ID/SECRET | [[Google Sign-in]] | yes (app level) |
 | WA_CHECK_URL, WA_CHECK_TOKEN | [[Phone Verification]] | yes (app level) |
 | SMS_MODE, SMS_REGION, SMS_SENDER_ID, SMS_DLT_ENTITY_ID, SMS_DLT_TEMPLATE_ID | [[SMS and DLT]] | **no** (test mode) |
-| ANTHROPIC_API_KEY | [[AI Waiter]] | **no, and not whitelisted** |
-| LOYALTY_STAFF_PIN, LOYALTY_DEMO | [[Loyalty Card]] | **no, and not whitelisted** |
+| BOT_MODEL, BOT_EFFORT, MEMORY_MODEL, BEDROCK_REGION | [[AI Waiter]] (optional, defaults in `lib/bedrock.ts`) | whitelisted; credentials come from the compute role, no key |
+| LOYALTY_STAFF_PIN, LOYALTY_DEMO | [[Loyalty Card]] | **PIN not set yet**; PIN now whitelisted |
 | REVIEWS_AUTO_APPROVE, DATA_DIR | dev | no |
 
 EC2 secrets: `WA_CHECK_TOKEN` in `/home/ubuntu/shahzoor/wa.skyparkcafe.in/.env`, Baileys session in `./auth/`. SSH key file is on the owner's PC (`D:/Shahzoor/…pem`), never in the repo.

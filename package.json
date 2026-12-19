@@ -14,7 +14,7 @@
     "model": "node scripts/add-model.mjs"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.16.0",
+    "@aws-sdk/client-bedrock-runtime": "^3.1194.0",
     "@aws-sdk/client-dynamodb": "^3.1187.0",
     "@aws-sdk/client-sns": "^3.1194.0",
     "@google/model-viewer": "^4.3.1",

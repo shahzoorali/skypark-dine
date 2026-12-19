@@ -15,7 +15,7 @@
         ├── PetPooja  menu API + DineIn order API ── [[Menu and PetPooja]], [[Table Ordering]]
         ├── Razorpay  orders + webhook ── [[Payments and Razorpay]]
         ├── Google OAuth (code flow) ── [[Google Sign-in]]
-        ├── Anthropic API (AI waiter) ── [[AI Waiter]]
+        ├── Bedrock Kimi K3, Mumbai (AI waiter) ── [[AI Waiter]]
         ├── AWS SNS us-east-1 (SMS codes) ── [[SMS and DLT]]
         ├── https://wa.skyparkcafe.in  (EC2 65.0.48.45, nginx → node :3870) ── [[WhatsApp Check Service]]
         ├── ravist.in/hyd (events, scraped RSC payload) + stream.ravist.in (radio)

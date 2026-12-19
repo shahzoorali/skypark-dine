@@ -5,7 +5,8 @@ What stands between the POC and real guests (as of Dec 2026):
 - [ ] Razorpay keys + webhook ([[Payments and Razorpay]]); test payment end to end.
 - [ ] First supervised live order with the kitchen, then `ORDERING_MODE=live` ([[Ordering Stays in Mock Mode]]); confirm PetPooja's callback path.
 - [ ] Turn off demo controls: `LOYALTY_DEMO=off`, simulated payment, clear table.
-- [ ] `LOYALTY_STAFF_PIN` and `ANTHROPIC_API_KEY` set in Amplify **and** added to the `amplify.yml` whitelist.
+- [ ] `LOYALTY_STAFF_PIN` set in Amplify (now whitelisted in `amplify.yml`).
+- [ ] Amplify compute role `skypark-dine-compute` allowed to invoke Kimi on Bedrock (see [[AI Waiter]]).
 - [ ] Real SMS ([[SMS and DLT]]).
 - [ ] One card per phone number (uniqueness) — [[Phone Verification]].
 - [ ] Replace Swiggy placeholder photos ([[Branding and Icons]]).

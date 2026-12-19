@@ -32,6 +32,7 @@ export default function PrivacyPage() {
           <li><strong>Orders and payments:</strong> what your table orders, the bill, and the payment status. If you type a name or mobile number when ordering, it goes with the order to the kitchen.</li>
           <li><strong>Loyalty card:</strong> how much you have paid through the app, cups, gifts and rewards. Anything you add to the back of your card (name, birthday, social handles) is optional. A card photo stays on your phone and is never uploaded.</li>
           <li><strong>Reviews and the AI waiter:</strong> reviews you submit, and the questions you ask the AI waiter.</li>
+          <li><strong>Waiter memory (only if you say yes):</strong> short notes the AI waiter learns from your chats, like tastes, habits and feedback, so it can suggest better next time. See, delete or switch it off any time at <a href="/memory">What I remember</a>. Switching it off deletes them.</li>
         </ul>
 
         <h2>Why we use it</h2>
@@ -52,7 +53,7 @@ export default function PrivacyPage() {
           <li><strong>Google</strong>: only when you choose to sign in with Google.</li>
           <li><strong>Amazon Web Services</strong> (Mumbai region): hosts this app and stores the data above. AWS also sends our SMS codes.</li>
           <li><strong>WhatsApp</strong>: we check whether your number has WhatsApp, without messaging you.</li>
-          <li><strong>Anthropic</strong>: answers AI waiter questions. It receives your question and a short summary of your taste, never your name, email or number.</li>
+          <li><strong>Amazon Web Services (Bedrock, Mumbai)</strong>: runs the AI waiter (Kimi by Moonshot AI) inside India. It receives your question, a short summary of your taste and, if you are signed in, your first name, diet, allergies and what the waiter remembers. Never your email or number. Requests are not used to train the model.</li>
         </ul>
 
         <h2>How long we keep it</h2>

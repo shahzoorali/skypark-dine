@@ -64,6 +64,25 @@ export interface GuestProfile {
   phoneCheck?: PhoneCheck;
   /** When this guest's WhatsApp lookups ran (hourly cap, lib/profileCore). */
   waLookups?: string[];
+  /** What the AI waiter has learned (lib/memory.ts). Only with the guest's yes. */
+  memory?: GuestMemory;
+}
+
+export type MemoryKind = 'taste' | 'habit' | 'occasion' | 'feedback' | 'preference';
+export interface MemoryFact {
+  id: string;
+  /** Short, third person: "Likes smoky, spicy starters". */
+  text: string;
+  kind: MemoryKind;
+  /** 0–1; grows when the same thing comes up again. */
+  confidence: number;
+  at: string;
+  seen: number;
+}
+export interface GuestMemory {
+  consent?: { yes: boolean; at: string };
+  facts: MemoryFact[];
+  learnedAt?: string;
 }
 
 export interface DayMonth { day: number; month: number }
@@ -216,7 +235,7 @@ export const guestStore: GuestStore = {
 };
 
 /** Changed only through update() (atomic); a whole-profile save never rolls them back. */
-const UPDATE_ONLY = ['loyalty', 'details', 'phoneCheck', 'waLookups', 'account'] as const;
+const UPDATE_ONLY = ['loyalty', 'details', 'phoneCheck', 'waLookups', 'account', 'memory'] as const;
 
 /** Writes a whole profile; never rolls back the UPDATE_ONLY fields saved in the meantime. */
 function writeProfile(profile: GuestProfile): Promise<void> {
