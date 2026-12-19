@@ -23,7 +23,7 @@ Start with [[Architecture]].
 ## Decisions
 - [[Amplify over Vercel]] · [[DynamoDB Document Store]] · [[One Record per Guest]]
 - [[Google Sign-in Without a Library]] · [[Loyalty Needs Sign-in and Profile]]
-- [[Baileys for WhatsApp Check]] · [[Ordering Stays in Mock Mode]]
+- [[Baileys for WhatsApp Check]] · [[Ordering Stays in Mock Mode]] · [[Menu Changes Are Reviewed, Not Published]]
 
 ## Sessions
 - [[Templates/Session|Session template]] — copy into `Sessions/` for handoffs.

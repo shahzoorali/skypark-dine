@@ -11,3 +11,10 @@
 - Dish copy, allergens, ingredients: `content/dishes.ts`, `content/ingredients.ts`, `lib/allergens.ts`.
 
 Related: [[Table Ordering]], [[Dish Pages]].
+
+## Backup copy and admin menu page (admin phase 5)
+- **Backup**: `lib/menuSnapshot.ts`. After a successful PetPooja fetch, the full menu is saved to doc `menu-lastgood` (at most every 15 min per server, ~70–100 KB). If PetPooja fails, `getMenu()` serves that copy with `fromBackup: true` (cached 30 s, error logged) so menu pages, `/api/stock` and the waiter keep working. Forced fetches (`force: true`: health check, admin fetch) still throw. Caveat: the backup may be from the other menu window (bunking hours) and shows every saved dish as available; ordering still needs PetPooja.
+- **`/owner/menu`** (manager): dishes/sections, fetched time, backup age, last reviewed; **Fetch from PetPooja now** (force, this server only — others refresh within a minute; 1 per 10 s; logged) and **Mark all as reviewed** (saves compact doc `menu-reviewed`; logged).
+- **Changes since review** (`diffSnaps`): new dishes, gone from PetPooja (switched off/sold out/deleted), price changes, renamed (changes slug → page and photo name), moved section, veg/non-veg changed, description changed.
+- **What's missing** (`lib/owner/menu.ts`): no photo at all, no Skypark photo, no description, no ingredients, allergens not kitchen-confirmed.
+- Decision: no "publish" gate — PetPooja stays the source of truth and guests see changes within a minute; the admin page reviews changes after the fact.

@@ -37,4 +37,6 @@ export interface Menu {
   fetchedAt: string;
   /** Which driver produced it — surfaced so staging data is never mistaken for live. */
   source: 'petpooja' | 'mock';
+  /** Set when PetPooja failed and this is the saved backup copy (ISO time it was fetched). */
+  fromBackup?: boolean;
 }

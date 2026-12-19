@@ -28,5 +28,5 @@ Status: **planned** (2026-12-19). Grows the current [[Owner Dashboard]] (`/owner
 2. ~~Health page~~ **done 2026-12-19**
 3. ~~Guests list and detail~~ **done 2026-12-19**
 4. ~~AI model settings with test button~~ **done 2026-12-19**
-5. Menu sync with diff and snapshot (~2 days)
+5. ~~Menu sync with diff and snapshot~~ **done 2026-12-19** (review-after, not publish-gate; backup copy when PetPooja is down)
 6. Orders history and detail, Live table actions (~2–3 days; orders storage split first)

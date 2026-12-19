@@ -2,6 +2,7 @@ import type { Menu } from '@/lib/menu';
 import { fetchDineInMenu } from './client';
 import { mockMenuResponse } from './mock';
 import { normalizeMenu } from './normalize';
+import { readLastGood, saveLastGood } from '@/lib/menuSnapshot';
 
 export { PetpoojaError } from './client';
 
@@ -56,15 +57,29 @@ export async function getMenu(
   const source = activeSource();
   // A table number PetPooja does not know (a mistyped or old QR) must not
   // take the menu down: fall back to the default table's menu.
-  const raw =
-    source === 'petpooja'
-      ? await fetchDineInMenu(options.tableNo).catch(error => {
-          if (!options.tableNo) throw error;
-          return fetchDineInMenu();
-        })
-      : mockMenuResponse();
+  let raw;
+  try {
+    raw =
+      source === 'petpooja'
+        ? await fetchDineInMenu(options.tableNo).catch(error => {
+            if (!options.tableNo) throw error;
+            return fetchDineInMenu();
+          })
+        : mockMenuResponse();
+  } catch (error) {
+    // PetPooja down: keep menu pages up with the last good copy (not for
+    // forced fetches — the health check and admin sync must see the failure).
+    if (options.force) throw error;
+    const backup = await readLastGood().catch(() => undefined);
+    if (!backup) throw error;
+    console.error('[menu] PetPooja failed; serving the saved copy from', backup.fetchedAt, error);
+    const menu = { ...backup, fromBackup: true };
+    cache = { key, expiresAt: now + 30_000, menu };
+    return menu;
+  }
 
   const menu = normalizeMenu(raw, source);
   cache = { key, expiresAt: now + TTL_MS, menu };
+  await saveLastGood(menu);
   return menu;
 }
