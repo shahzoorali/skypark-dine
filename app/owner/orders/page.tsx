@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { requireOwner } from '@/lib/owner/auth';
 import { archiveClosed, everySession } from '@/lib/orders/store';
 import { RANGES, STATUSES, filterSessions, type Range, type StatusFilter } from '@/lib/owner/orders';
-import { orderingMode } from '@/lib/orders';
+import { loadOrderingMode, orderingMode } from '@/lib/orders';
 import { OwnerNav } from '@/components/OwnerNav';
 
 export const dynamic = 'force-dynamic';
@@ -17,6 +17,7 @@ type Props = { searchParams: Promise<{ r?: string; s?: string; q?: string; t?: s
 
 export default async function OwnerOrdersPage({ searchParams }: Props) {
   const admin = await requireOwner('manager');
+  await loadOrderingMode();
   const sp = await searchParams;
   const range: Range = sp.r && sp.r in RANGES ? (sp.r as Range) : '7d';
   const status: StatusFilter = sp.s && sp.s in STATUSES ? (sp.s as StatusFilter) : 'all';

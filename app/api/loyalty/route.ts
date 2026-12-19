@@ -5,6 +5,7 @@ import {
   guestStore,
 } from '@/lib/guests';
 import { isComplete } from '@/lib/profileCore';
+import { loadOrderingMode } from '@/lib/orderingMode';
 import { addSpend, cardView as view, cleanPersonal, demoEnabled, newCard, rules } from '@/lib/loyalty';
 
 export const dynamic = 'force-dynamic';
@@ -41,6 +42,7 @@ function pinMatches(pin: unknown): boolean {
 }
 
 export async function GET() {
+  await loadOrderingMode();
   const profile = await load();
   if (!profile?.account) {
     // Signed out: show the offer, never the card.
@@ -64,6 +66,7 @@ export async function GET() {
  * Spend is never added here: it comes only from app payments (lib/loyalty creditPayment).
  */
 export async function POST(request: Request) {
+  await loadOrderingMode();
   let body: { action?: unknown; pin?: unknown };
   try {
     body = await request.json();

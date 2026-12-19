@@ -1,4 +1,5 @@
 import { activeKeys } from '@/lib/payments/razorpay';
+import { loadOrderingMode, orderingMode } from '@/lib/orderingMode';
 import { ConverseCommand } from '@aws-sdk/client-bedrock-runtime';
 import { GetSMSSandboxAccountStatusCommand, SNSClient } from '@aws-sdk/client-sns';
 import { readDoc, updateDoc } from '@/lib/docStore';
@@ -90,7 +91,8 @@ async function menu() {
 }
 
 async function ordering(seen: Seen) {
-  const mode = process.env.ORDERING_MODE ?? 'off';
+  await loadOrderingMode();
+  const mode = orderingMode();
   const last = seen['petpooja-callback'];
   const heard = `last message from the till ${ago(last?.at)}${last?.detail ? ` (${last.detail})` : ''}`;
   if (mode !== 'live') return { status: 'off' as Status, detail: `Ordering mode: ${mode} — orders are not sent to the kitchen · ${heard}` };
@@ -101,8 +103,9 @@ async function ordering(seen: Seen) {
 }
 
 async function razorpay(seen: Seen) {
+  await loadOrderingMode();
   const keys = activeKeys();
-  const which = `${keys.kind === 'live' ? 'live' : 'test'} keys (ordering ${process.env.ORDERING_MODE || 'off'})`;
+  const which = `${keys.kind === 'live' ? 'live' : 'test'} keys (ordering ${orderingMode()})`;
   if (keys.problem) return { status: 'fail' as Status, detail: `${keys.problem} — online payment is off` };
   const { id, secret } = keys;
   if (!id || !secret) return { status: 'off' as Status, detail: `Razorpay ${which} not set — online payment is off${keys.kind === 'test' ? ' (simulated payments in mock mode)' : ''}` };
@@ -161,7 +164,7 @@ const SETTINGS: { name: string; needed: boolean; note: string }[] = [
   { name: 'MENU_SOURCE', needed: true, note: 'petpooja for the real menu' },
   { name: 'PETPOOJA_APP_KEY', needed: true, note: 'PetPooja menu API' },
   { name: 'PETPOOJA_CALLBACK_SECRET', needed: false, note: 'Needed for live ordering' },
-  { name: 'ORDERING_MODE', needed: false, note: 'off / mock / live' },
+  { name: 'ORDERING_MODE', needed: false, note: 'off / mock / live — default only; owners switch it on the Ordering mode page' },
   { name: 'GOOGLE_CLIENT_ID', needed: true, note: 'Google sign-in' },
   { name: 'GOOGLE_CLIENT_SECRET', needed: true, note: 'Google sign-in' },
   { name: 'ADMIN_EMAILS', needed: true, note: 'Owners who can always sign in to admin' },

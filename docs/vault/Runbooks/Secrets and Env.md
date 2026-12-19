@@ -10,7 +10,7 @@ Names only — never write values in the vault. Amplify settings are split betwe
 | NEXT_PUBLIC_ENABLE_ORDERING, NEXT_PUBLIC_ENABLE_TABLE_NUMBERS | flags | yes |
 | OWNER_PASSWORD, OWNER_SESSION_SECRET, ADMIN_EMAILS | [[Owner Dashboard]] | password yes; session secret not set; ADMIN_EMAILS **not set yet** (needed for Google admin sign-in) |
 | RAZORPAY_KEY_ID/KEY_SECRET/WEBHOOK_SECRET (live, used only when ORDERING_MODE=live) | [[Payments and Razorpay]] | yes, app level (19 Dec) |
-| RAZORPAY_TEST_KEY_ID/TEST_KEY_SECRET/TEST_WEBHOOK_SECRET (ordering off/mock) | [[Payments and Razorpay]] | **not yet** |
+| RAZORPAY_TEST_KEY_ID/TEST_KEY_SECRET/TEST_WEBHOOK_SECRET (ordering off/mock) | [[Payments and Razorpay]] | yes, app level (19 Dec) |
 | PUBLIC_BASE_URL | [[Google Sign-in]], links | yes |
 | DOCS_TABLE, DOCS_REGION | [[DynamoDB Document Store]] | yes |
 | GOOGLE_CLIENT_ID/SECRET | [[Google Sign-in]] | yes (app level) |

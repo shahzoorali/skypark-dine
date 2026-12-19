@@ -10,16 +10,18 @@ export type { SessionView } from './types';
 import { creditPayment } from '@/lib/loyalty';
 
 /**
- * ORDERING_MODE:
+ * Ordering mode (lib/orderingMode.ts — switched on /owner/mode, else ORDERING_MODE):
  *  off  (default) — menu only; nothing can be ordered.
  *  mock — the whole flow works but nothing reaches PetPooja: KOTs are
  *         "accepted" after a few seconds and the bill is worked out here.
  *  live — orders go to the PetPooja till.
+ * A table keeps the mode it opened in (session.mode) until it closes, so a
+ * switch mid-meal never sends a test table's rounds or payment for real (or
+ * the reverse). "off" stops everything at once.
  */
-export function orderingMode(): OrderingMode {
-  const mode = process.env.ORDERING_MODE;
-  return mode === 'mock' || mode === 'live' ? mode : 'off';
-}
+import { orderingMode, loadOrderingMode } from '@/lib/orderingMode';
+export { orderingMode, loadOrderingMode };
+const tableMode = (s?: TableSession): OrderingMode => s?.mode ?? orderingMode();
 
 export class OrderError extends Error {
   constructor(message: string, readonly status = 400) {
@@ -47,10 +49,11 @@ function publicView(session?: TableSession): SessionView['session'] {
 }
 
 export async function viewFor(table?: string): Promise<SessionView> {
-  const mode = orderingMode();
-  if (mode === 'off' || !table) return { enabled: false, mode, table };
-  const pay = razorpayConfigured() ? 'razorpay' : mode === 'mock' ? 'simulate' : 'none';
+  await loadOrderingMode();
+  if (orderingMode() === 'off' || !table) return { enabled: false, mode: orderingMode(), table };
   let session = await openSessionFor(table);
+  const mode = tableMode(session);
+  const pay = razorpayConfigured(mode) ? 'razorpay' : mode === 'mock' ? 'simulate' : 'none';
   // Mock: the "kitchen" accepts a round 5 s after it was sent. Done on read,
   // because serverless hosts freeze timers once the response has gone.
   if (mode === 'mock' && session?.kots.some(k => k.status === 'sent' && Date.now() - Date.parse(k.createdAt) > 5000)) {
@@ -95,14 +98,15 @@ export async function placeOrder(input: {
   customer?: { name?: string; mobile?: string };
   guests?: number;
 }): Promise<SessionView> {
-  const mode = orderingMode();
-  if (mode === 'off') throw new OrderError('Ordering from the table is not switched on yet.', 403);
+  await loadOrderingMode();
+  const appMode = orderingMode();
+  if (appMode === 'off') throw new OrderError('Ordering from the table is not switched on yet.', 403);
   const items = await priceCart(input.table, input.lines);
   const name = input.customer?.name?.trim().slice(0, 40) || `Table ${input.table} guest`;
   const mobile = /^[6-9]\d{9}$/.test(input.customer?.mobile ?? '') ? input.customer!.mobile! : '';
 
   // Record the KOT first so a slow PetPooja reply cannot lose it.
-  const { session, kot } = await withSessions(sessions => {
+  const { session, kot, mode } = await withSessions(sessions => {
     let session = sessions.find(s => s.table === input.table && s.status !== 'closed');
     // A fully paid table is finished: the next guests there start afresh,
     // even if the till has not sent "table closed" yet.
@@ -115,14 +119,14 @@ export async function placeOrder(input: {
       throw new OrderError('The bill for this table has been requested. Please ask our staff to add anything else.', 409);
     }
     if (!session) {
-      session = { id: `SP${Date.now()}`, table: input.table, openedAt: new Date().toISOString(), status: 'open', kots: [], mode };
+      session = { id: `SP${Date.now()}`, table: input.table, openedAt: new Date().toISOString(), status: 'open', kots: [], mode: appMode };
       sessions.push(session);
     }
     const recent = session.kots.filter(k => k.source === 'app' && Date.now() - Date.parse(k.createdAt) < 10 * 60 * 1000);
     if (recent.length >= MAX_KOTS_PER_10_MIN) throw new OrderError('Lots of orders from this table just now — please ask our staff.', 429);
     const kot: Kot = { id: randomUUID().replace(/-/g, '').slice(0, 16), createdAt: new Date().toISOString(), status: 'sending', source: 'app', items };
     session.kots.push(kot);
-    return { session: { ...session }, kot };
+    return { session: { ...session }, kot, mode: tableMode(session) };
   });
 
   let update: Partial<Kot>;
@@ -155,9 +159,10 @@ async function updateKot(kotId: string, update: Partial<Kot>, by: 'ours' | 'petp
 }
 
 export async function askForBill(table: string): Promise<SessionView> {
-  const mode = orderingMode();
-  if (mode === 'off') throw new OrderError('Ordering from the table is not switched on yet.', 403);
+  await loadOrderingMode();
+  if (orderingMode() === 'off') throw new OrderError('Ordering from the table is not switched on yet.', 403);
   const session = await openSessionFor(table);
+  const mode = tableMode(session);
   if (!session || !session.kots.some(k => k.status === 'accepted' || k.status === 'sent')) {
     throw new OrderError('There is nothing on this table’s bill yet.', 404);
   }
@@ -230,7 +235,7 @@ export async function applyCallback(event: string, body: Body): Promise<{ order_
         const table = str(body.table_no);
         let target = session ?? sessions.find(s => s.table === table && s.status !== 'closed');
         if (!target && table) {
-          target = { id: parentId || `POS${Date.now()}`, table, openedAt: new Date().toISOString(), status: 'open', kots: [], mode: orderingMode() };
+          target = { id: parentId || `POS${Date.now()}`, table, openedAt: new Date().toISOString(), status: 'open', kots: [], mode: 'live' };
           sessions.push(target);
         }
         if (target) {
@@ -303,6 +308,8 @@ export function remainingPaise(session: TableSession): number {
 export async function startPayment(table: string, amountPaise?: number, guestId?: string): Promise<
   { kind: 'razorpay'; keyId: string; orderId: string; amount: number; table: string } | { kind: 'simulate'; amount: number }
 > {
+  await loadOrderingMode();
+  if (orderingMode() === 'off') throw new OrderError('Ordering from the table is not switched on yet.', 403);
   const session = await openSessionFor(table);
   if (session?.status === 'paid') throw new OrderError('This bill is already paid.', 409);
   if (!session?.bill || session.status !== 'billed') throw new OrderError('The bill is not ready yet.', 409);
@@ -313,8 +320,9 @@ export async function startPayment(table: string, amountPaise?: number, guestId?
   if (amount < 100) throw new OrderError('The smallest share is ₹1.', 400);
   if (amount > remaining || remaining - amount < 100) amount = remaining;
 
-  if (!razorpayConfigured()) {
-    if (orderingMode() !== 'mock') throw new OrderError('Paying in the app is not set up yet. Please pay at the counter.', 503);
+  const mode = tableMode(session);
+  if (!razorpayConfigured(mode)) {
+    if (mode !== 'mock') throw new OrderError('Paying in the app is not set up yet. Please pay at the counter.', 503);
     return { kind: 'simulate', amount };
   }
 
@@ -324,7 +332,8 @@ export async function startPayment(table: string, amountPaise?: number, guestId?
     order = await createRazorpayOrder({
       amountPaise: amount,
       receipt: `${session.id}-${session.bill.invoiceId}-${count}`,
-      notes: { table, invoice: session.bill.invoiceId, session: session.id, share: amount === remaining ? 'rest' : 'part' },
+      notes: { table, invoice: session.bill.invoiceId, session: session.id, share: amount === remaining ? 'rest' : 'part', mode },
+      mode,
     });
   } catch (error) {
     console.error('[payments] razorpay order failed', error);
@@ -334,7 +343,7 @@ export async function startPayment(table: string, amountPaise?: number, guestId?
     const s = sessions.find(x => x.id === session.id);
     if (s) (s.payments ??= []).push({ orderId: order.id, amount, status: 'created', guestId });
   });
-  return { kind: 'razorpay', keyId: razorpayKeyId(), orderId: order.id, amount, table };
+  return { kind: 'razorpay', keyId: razorpayKeyId(mode), orderId: order.id, amount, table };
 }
 
 /** Browser says Checkout succeeded: trust it only if Razorpay's signature checks out. */
@@ -348,7 +357,9 @@ export async function confirmPayment(input: { table: string; orderId: string; pa
 
 /** Test mode without Razorpay keys: pretend the guest paid their share. */
 export async function simulatePayment(table: string, amountPaise?: number, guestId?: string): Promise<SessionView> {
-  if (orderingMode() !== 'mock' || razorpayConfigured()) throw new OrderError('Not available.', 404);
+  await loadOrderingMode();
+  const mode = tableMode(await openSessionFor(table));
+  if (mode !== 'mock' || razorpayConfigured(mode)) throw new OrderError('Not available.', 404);
   const start = await startPayment(table, amountPaise);
   const orderId = `SIM${Date.now()}`;
   const session = await openSessionFor(table);
@@ -382,7 +393,8 @@ export async function markPaid(razorpayOrderId: string, paymentId: string): Prom
   // Loyalty: the final amount this guest paid fills their cups (once per payment).
   await creditPayment(done.payment.guestId, done.payment.amount, done.payment.orderId);
 
-  if (done.fullyPaid && orderingMode() === 'live' && done.session.bill) {
+  await loadOrderingMode();
+  if (done.fullyPaid && tableMode(done.session) === 'live' && done.session.bill) {
     const paidTotal = (done.session.payments ?? []).filter(p => p.status === 'paid').reduce((s, p) => s + p.amount, 0) / 100;
     let settleError: string | undefined;
     try {

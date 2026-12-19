@@ -22,3 +22,11 @@ Guest orders from the table; rounds go to the kitchen as KOTs; guest asks for th
 - Detail `/owner/orders/<id>`: timeline, rounds with notes and KOT ids, bill with taxes and charges, payments with Razorpay dashboard links and a link to the paying guest. Opening it is logged ("viewed order"). Refunds stay in the Razorpay dashboard.
 - Live tables: managers get a "Details →" link per table.
 - Audit fixes (19 Dec): `archiveClosed` removes a table from the shared doc only if it is unchanged since it was copied (a late update waits for the next run); `sessionById` checks the archived record's id (archive keys strip odd characters); "Forget guest" (`guestStore.remove`) also unlinks their guest id from table payments (`forgetGuestInOrders`), so orders keep the money but not the person.
+
+## Ordering mode switch (2026-12-19)
+- Owners switch off / mock (shown as "Test") / live on **/owner/mode** (`app/owner/mode/page.tsx`, `components/OwnerMode.tsx`, `app/api/owner/mode/route.ts`). Managers see it read-only. Every switch is in the admin log.
+- Stored in doc `ordering-mode` (`lib/orderingMode.ts`); if never switched there, `ORDERING_MODE` in Amplify decides. Cached 15 s per server, so all servers follow within ~15 s.
+- `orderingMode()` is sync; entry points (`viewFor`, `placeOrder`, `askForBill`, `startPayment`, `simulatePayment`, `markPaid`, loyalty route, close route, stats, health, orders page) call `await loadOrderingMode()` first.
+- Going live needs typed `LIVE` and `liveBlockers()` empty: live Razorpay key/secret/webhook secret, PETPOOJA_ORDER_BASE_URL / REST_ID / PLATFORM_ID.
+- **A table keeps the mode it opened in** (`session.mode`) for rounds, bill, Razorpay key set and settlement; "off" stops everything at once. Till-created (POS) tables are always live.
+- Gotcha: a fresh server uses the env value until its first `loadOrderingMode()`; any new code path that depends on the mode must load it first.

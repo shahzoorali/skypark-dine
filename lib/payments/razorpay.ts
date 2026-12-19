@@ -1,10 +1,12 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { orderingMode } from '@/lib/orderingMode';
+import type { OrderingMode } from '@/lib/orders/types';
 
 /**
  * Razorpay, called directly over its REST API (no SDK needed for two calls).
  * Server-side only: key secrets must never reach the browser.
  *
- * Two sets of keys, picked by ORDERING_MODE:
+ * Two sets of keys, picked by the ordering mode (of the table, or the app's):
  * - live  → RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET / RAZORPAY_WEBHOOK_SECRET (rzp_live_…)
  * - mock or off → RAZORPAY_TEST_KEY_ID / RAZORPAY_TEST_KEY_SECRET / RAZORPAY_TEST_WEBHOOK_SECRET (rzp_test_…)
  * Live keys are never used for test orders, and test keys never for real
@@ -12,8 +14,6 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
  * counter, or to the simulated payment in mock mode).
  */
 export type KeySet = { kind: 'live' | 'test'; id: string; secret: string; webhookSecret?: string; problem?: string };
-
-const liveOrdering = () => process.env.ORDERING_MODE === 'live';
 
 function set(kind: 'live' | 'test'): KeySet {
   const p = kind === 'live' ? 'RAZORPAY_' : 'RAZORPAY_TEST_';
@@ -24,18 +24,18 @@ function set(kind: 'live' | 'test'): KeySet {
   return { kind, id, secret, webhookSecret, problem: wrong ? `${p}KEY_ID is not a ${kind} key (should start rzp_${kind}_)` : undefined };
 }
 
-/** The keys this server uses now, for its ordering mode. */
-export function activeKeys(): KeySet {
-  return set(liveOrdering() ? 'live' : 'test');
+/** The keys for an ordering mode (default: the app's mode now). */
+export function activeKeys(mode: OrderingMode = orderingMode()): KeySet {
+  return set(mode === 'live' ? 'live' : 'test');
 }
 
-export function razorpayConfigured(): boolean {
-  const k = activeKeys();
+export function razorpayConfigured(mode?: OrderingMode): boolean {
+  const k = activeKeys(mode);
   return Boolean(k.id && k.secret && !k.problem);
 }
 
-export function razorpayKeyId(): string {
-  return razorpayConfigured() ? activeKeys().id : '';
+export function razorpayKeyId(mode?: OrderingMode): string {
+  return razorpayConfigured(mode) ? activeKeys(mode).id : '';
 }
 
 /** Both sets, for checking signatures (a payment may finish just after the mode changes). */
@@ -46,9 +46,10 @@ export async function createRazorpayOrder(input: {
   amountPaise: number;
   receipt: string;
   notes: Record<string, string>;
+  mode?: OrderingMode;
 }): Promise<{ id: string; amount: number; currency: string }> {
-  if (!razorpayConfigured()) throw new Error('Razorpay keys for this ordering mode are not set');
-  const keys = activeKeys();
+  if (!razorpayConfigured(input.mode)) throw new Error('Razorpay keys for this ordering mode are not set');
+  const keys = activeKeys(input.mode);
   const auth = Buffer.from(`${keys.id}:${keys.secret}`).toString('base64');
   const response = await fetch('https://api.razorpay.com/v1/orders', {
     method: 'POST',

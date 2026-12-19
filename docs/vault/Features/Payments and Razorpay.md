@@ -7,7 +7,7 @@
 - **Status**: see "Test and live keys" below; webhook URL to register: `https://app.skyparkcafe.in/api/payments/webhook`. Use `rzp_test_…` keys first.
 
 ## Test and live keys (2026-12-19)
-- `lib/payments/razorpay.ts` `activeKeys()` picks by `ORDERING_MODE`: **live** → `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET`; **mock or off** → `RAZORPAY_TEST_KEY_ID` / `RAZORPAY_TEST_KEY_SECRET` / `RAZORPAY_TEST_WEBHOOK_SECRET`.
+- `lib/payments/razorpay.ts` `activeKeys(mode?)` picks by the table's mode (else the app's mode — see [[Table Ordering]], switched on /owner/mode): **live** → `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET`; **mock or off** → `RAZORPAY_TEST_KEY_ID` / `RAZORPAY_TEST_KEY_SECRET` / `RAZORPAY_TEST_WEBHOOK_SECRET`.
 - A key of the wrong kind (`rzp_test_` in the live slot, `rzp_live_` in the test slot) counts as **not set**: no online payment (mock mode falls back to the simulated payment). So live keys can sit in Amplify safely while ordering is mock.
 - Checkout and webhook signatures are accepted from either set (a payment can finish just after the mode changes); each Razorpay mode has its own webhook and secret.
 - Health shows which set is in use, and warns if the webhook secret is under 32 characters.

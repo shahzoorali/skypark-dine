@@ -37,3 +37,5 @@ database write+read (`health-ping`), Kimi K3 and K2.5 tiny prompts, PetPooja men
 - Detail `/owner/guests/<id>`: profile (phone masked; **Show** reveals and logs), loyalty with history, orders, taste, AI memory and their chats. Opening a guest or a chat is logged ("viewed guest"/"viewed chat", `logView`: once per admin per item per 10 min per server, so refreshes don't spam the log). Guest and chat links use `prefetch={false}`.
 - Loyalty adjust (manager+, reason required, logged, note stored on the card history as `who: why`): add spend (may unlock gifts), remove spend (only up to the current card's spend; unlocked gifts aren't taken back), give/remove a reward. History type `adjust` added.
 - Forget (owner only, type FORGET): `guestStore.remove` → profile, Google link and chats.
+
+- **Ordering mode** page (/owner/mode, owner switches, manager views): see [[Table Ordering]].

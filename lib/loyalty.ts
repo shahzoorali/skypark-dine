@@ -1,3 +1,4 @@
+import { orderingMode } from '@/lib/orderingMode';
 import { giftThresholdPaise, loyalty } from '@/config/loyalty';
 import { type CardPersonal, type GuestProfile, type LoyaltyCard, guestStore, memberCode } from '@/lib/guests';
 
@@ -60,7 +61,7 @@ export function cardView(profile: GuestProfile) {
  * LOYALTY_DEMO=off; it is never available once ordering is live.
  */
 export function demoEnabled(): boolean {
-  return process.env.LOYALTY_DEMO !== 'off' && process.env.ORDERING_MODE !== 'live';
+  return process.env.LOYALTY_DEMO !== 'off' && orderingMode() !== 'live';
 }
 
 export function rules() {

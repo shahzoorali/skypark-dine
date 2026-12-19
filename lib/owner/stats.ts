@@ -3,7 +3,7 @@ import { getMenu } from '@/lib/petpooja';
 import { slugify } from '@/lib/photos';
 import { guestStore } from '@/lib/guests';
 import { reviews, type Review } from '@/lib/reviews';
-import { orderingMode } from '@/lib/orders';
+import { loadOrderingMode, orderingMode } from '@/lib/orders';
 import type { TableSession } from '@/lib/orders/types';
 
 /** Start of "today" in IST, as a timestamp. The café runs on Hyderabad time. */
@@ -61,6 +61,7 @@ export interface DashboardData {
 
 /** `history: false` (live tables page, polled every 30 s) skips reading finished tables: open ones only. */
 export async function dashboardData({ history = true } = {}): Promise<DashboardData> {
+  await loadOrderingMode();
   const [sessions, menu, profiles, allReviews] = await Promise.all([
     history ? archiveClosed().catch(() => 0).then(() => everySession()) : allSessions(),
     getMenu(),
