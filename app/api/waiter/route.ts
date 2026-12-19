@@ -1,8 +1,7 @@
 import { ConverseStreamCommand, type Message } from '@aws-sdk/client-bedrock-runtime';
-import { after } from 'next/server';
 import { bedrock, BOT_MODEL } from '@/lib/bedrock';
 import { getWaiterNotes, logExchange, validChatId, type ChatTurn } from '@/lib/chats';
-import { knownGuest, learnFromChat, memoryState, type MemoryState } from '@/lib/memory';
+import { knownGuest, memoryState, type MemoryState } from '@/lib/memory';
 import { getMenu } from '@/lib/petpooja';
 import { findDish } from '@/lib/dish';
 import { WAITER_INSTRUCTIONS, menuForPrompt } from '@/lib/waiter';
@@ -96,41 +95,24 @@ export async function POST(request: Request) {
 
   const messages: Message[] = turns.map(t => ({ role: t.role, content: [{ text: t.text }] }));
   const abort = new AbortController();
-  let finishReply!: (reply: string) => void;
-  const replyDone = new Promise<string>(resolve => (finishReply = resolve));
   const started = Date.now();
   let firstWordMs: number | undefined;
   let failed = false;
   const notes = (await getWaiterNotes()).text;
 
-  // Save the exchange for the owner's review (owner dashboard → Chats).
+  // Saved before the stream closes: Amplify doesn't run work after the response.
   const chatId = body.chatId;
-  if (validChatId(chatId)) {
-    after(async () => {
-      const reply = await replyDone;
-      const turn: ChatTurn = { role: 'assistant', text: reply || '(no reply)', at: new Date().toISOString(), firstWordMs, ...(failed || !reply ? { failed: true } : {}) };
-      try {
-        await logExchange(chatId, {
-          guestId: profile?.id, signedIn: !!profile?.account, firstName: profile?.account ? profile.details?.firstName : undefined,
-          table, dish: dish?.item.name, model: BOT_MODEL,
-        }, turns.at(-1)!.text, turn);
-      } catch (error) {
-        console.error('[waiter log]', error);
-      }
-    });
-  }
-
-  // After the reply has gone out: quietly note anything worth remembering.
-  if (memory === 'on' && profile) {
-    after(async () => {
-      const reply = await replyDone;
-      if (!reply) return;
-      try {
-        await learnFromChat(profile.id, [...turns, { role: 'assistant', text: reply }]);
-      } catch (error) {
-        console.error('[waiter memory]', error);
-      }
-    });
+  async function saveExchange(reply: string) {
+    if (!validChatId(chatId)) return;
+    const turn: ChatTurn = { role: 'assistant', text: reply || '(no reply)', at: new Date().toISOString(), firstWordMs, ...(failed || !reply ? { failed: true } : {}) };
+    try {
+      await logExchange(chatId, {
+        guestId: profile?.id, signedIn: !!profile?.account, firstName: profile?.account ? profile.details?.firstName : undefined,
+        table, dish: dish?.item.name, model: BOT_MODEL,
+      }, turns.at(-1)!.text, turn);
+    } catch (error) {
+      console.error('[waiter log]', error);
+    }
   }
 
   const encoder = new TextEncoder();
@@ -169,7 +151,7 @@ export async function POST(request: Request) {
           controller.enqueue(encoder.encode('\n\nSorry, I lost my train of thought. Please ask me again.'));
         }
       } finally {
-        finishReply(reply);
+        await saveExchange(reply);
         try { controller.close(); } catch {}
       }
     },

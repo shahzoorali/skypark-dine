@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { GUEST_COOKIE, guestStore, type GuestProfile } from '@/lib/guests';
-import { memoryState, setConsent } from '@/lib/memory';
+import { learnFromChat, memoryState, setConsent } from '@/lib/memory';
+import { getChat, validChatId } from '@/lib/chats';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,11 +24,19 @@ export async function GET() {
   return Response.json(view(await signedIn()), { headers: { 'Cache-Control': 'no-store' } });
 }
 
-/** {action: 'consent', yes} · {action: 'forget', id} · {action: 'forgetAll'} */
+/** {action: 'consent', yes} · {action: 'forget', id} · {action: 'forgetAll'} · {action: 'learn', chatId} */
 export async function POST(request: Request) {
   const profile = await signedIn();
   if (!profile) return Response.json({ error: 'Sign in first.' }, { status: 401 });
-  const body = (await request.json().catch(() => ({}))) as { action?: unknown; yes?: unknown; id?: unknown };
+  const body = (await request.json().catch(() => ({}))) as { action?: unknown; yes?: unknown; id?: unknown; chatId?: unknown };
+  // The chat UI calls this after each reply: learn from the saved chat.
+  if (body.action === 'learn') {
+    if (memoryState(profile) !== 'on' || !validChatId(body.chatId)) return Response.json({ ok: false });
+    const chat = await getChat(body.chatId);
+    if (!chat || chat.guestId !== profile.id) return Response.json({ ok: false });
+    await learnFromChat(profile.id, chat.turns.filter(t => !t.failed).map(t => ({ role: t.role, text: t.text })));
+    return Response.json({ ok: true });
+  }
   const updated = await guestStore.update(profile.id, p => {
     if (body.action === 'consent' && typeof body.yes === 'boolean') setConsent(p, body.yes);
     else if (body.action === 'forget' && typeof body.id === 'string' && p.memory) {

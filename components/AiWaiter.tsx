@@ -113,6 +113,15 @@ export function AiWaiter({
         reply += decoder.decode(value, { stream: true });
         setTurns([...history, { role: 'assistant', text: reply }]);
       }
+      // Let the waiter quietly note what it learned (signed-in guests who said yes).
+      if (state === 'on' && reply.trim()) {
+        fetch('/api/memory', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'learn', chatId: chatId() }),
+          keepalive: true,
+        }).catch(() => {});
+      }
     } catch (caught) {
       if ((caught as Error).name === 'AbortError') return;
       setTurns(history.slice(0, -1));
