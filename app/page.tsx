@@ -3,6 +3,7 @@ import { getMenu } from '@/lib/petpooja';
 import { MenuHeader } from '@/components/MenuHeader';
 import { AiWaiter } from '@/components/AiWaiter';
 import { AccountBar, ConsentNotice, ForYou, PrivacyControl } from '@/components/Guest';
+import { LegalLinks } from '@/components/LegalPage';
 import { LoyaltyTeaser } from '@/components/Loyalty';
 import { waiterDishes } from '@/lib/waiter';
 import { categoryTiles, withQuery } from '@/lib/categories';
@@ -104,7 +105,7 @@ export default async function HomePage({
         <br />
         <PrivacyControl />
         <br />
-        <Link href="/privacy" className="privacy-footer-link">Privacy policy</Link>
+        <LegalLinks className="privacy-footer-link" />
       </p>
     </main>
   );

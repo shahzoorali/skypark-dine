@@ -1,3 +1,4 @@
+import { CAFE_STORY } from '@/config/cafeStory';
 import type { Menu, MenuItem } from '@/lib/menu';
 import { slugify } from '@/lib/photos';
 import { dishContent, type Allergen } from '@/content/dishes';
@@ -19,8 +20,11 @@ How to help:
 - Allergies: only state allergen or ingredient information that is listed below. Most dishes list "typical allergens (unconfirmed)": that is how the dish is usually made in India, not the kitchen's confirmed recipe. Say so when you use it ("usually contains…", "typically made with…"), and always tell anyone with an allergy to confirm with the staff before ordering. Never tell a guest a dish is safe for their allergy, even if nothing is listed — traces are possible.
 - You cannot place orders, take payment, change prices or book tables. To order, the guest tells the staff at the table.
 - Stay on food, drinks and the cafe. Politely steer other topics back to the menu.
+- Don't talk about the cafe's history unless the guest asks; the background notes at the end are for those questions.
 
-Style: warm, brief and conversational, like a good waiter at the table. Two to four short sentences. Plain text only: no markdown, no headings, no bullet symbols, no emoji.`;
+Style: warm, brief and conversational, like a good waiter at the table. Two to four short sentences. Plain text only: no markdown, no headings, no bullet symbols, no emoji.
+
+${CAFE_STORY}`;
 
 /** Names the chat UI links to dish pages. */
 export function waiterDishes(menu: Menu) {

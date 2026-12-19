@@ -33,3 +33,8 @@
 - `POST /api/owner/ai`: `test` (manager+; real waiter prompt + menu + owner notes, not saved as a chat, 1 per 5 s per admin, 45 s timeout; returns first-word/total time and tokens incl. cached) and `save` (owner; logged as "changed AI settings" with old → new).
 - **Switch the waiter off**: `waiterOff` → `/api/waiter` returns 503 "The AI waiter is resting right now. Please ask our staff…"; health shows a warning.
 - Measured 19 Dec (cold coffee question, low): K3 first word 1.6 s, K3.1 1.7 s, K2.5 0.8 s. Bedrock caches the ~12.5k-token menu prompt.
+
+## Cafe facts and history (2026-12-19)
+- `config/cafeStory.ts` `CAFE_STORY` is appended to `WAITER_INSTRUCTIONS`. Two parts: **practical facts** (hours 12 noon–5 am, rooftop indoor/outdoor, ~200 seats, smoking area, parking, Wi-Fi via staff, outside cakes OK, electronic-music nights and events, Chicken 65 the signature dish, Ravist link) used whenever relevant; **the story** (opened April 2012, Road No. 12 Banjara Hills; owners Shahzoor Ali and Mukarrum Sharif; name from the rooftop view, by their friend Shefali; 2012 BlackBerry NFC/PlayBook cafe, now past; 2013 BlackBerry Achievement Awards runner-up, Entrepreneur of the Year) only when asked.
+- Owner's rules: name only the two owners (no other past team members); say "BlackBerry", not RIM; never discuss hookah (just "not available"), police, licences/permissions, late-night rules, fights.
+- Sources: owner's answers, RIM/Edelman coverage report PDF (Oct 2012), bbin.in posts. Old press links in the PDF are dead; its text copy covers them.
