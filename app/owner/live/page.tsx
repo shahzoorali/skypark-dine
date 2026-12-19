@@ -10,12 +10,12 @@ export const metadata: Metadata = { title: 'Live tables — SKYPARK CAFE', robot
 
 export default async function OwnerLivePage() {
   const admin = await requireOwner('staff');
-  const d = await dashboardData();
+  const d = await dashboardData({ history: false });
   return (
     <main className="app owner">
       <AutoRefresh />
       <OwnerNav admin={admin} active="/owner/live" />
-      <LiveTables d={d} />
+      <LiveTables d={d} links={admin.role !== 'staff'} />
       <p className="owner__fine">Updates every 30 s. Closing a table here clears it in the app only, not in PetPooja.</p>
     </main>
   );

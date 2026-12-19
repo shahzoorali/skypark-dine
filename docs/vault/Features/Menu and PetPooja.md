@@ -18,3 +18,4 @@ Related: [[Table Ordering]], [[Dish Pages]].
 - **Changes since review** (`diffSnaps`): new dishes, gone from PetPooja (switched off/sold out/deleted), price changes, renamed (changes slug → page and photo name), moved section, veg/non-veg changed, description changed.
 - **What's missing** (`lib/owner/menu.ts`): no photo at all, no Skypark photo, no description, no ingredients, allergens not kitchen-confirmed.
 - Decision: no "publish" gate — PetPooja stays the source of truth and guests see changes within a minute; the admin page reviews changes after the fact.
+- Audit fixes (19 Dec): the backup copy is also used when PetPooja's reply can't be read (normalising is inside the fallback). Dishes in **time-limited sections** (`categorytimings`, e.g. a weekday lunch menu) are flagged `timed` in the reviewed copy and not listed as new/gone when they come and go with the hour — only counted in a note.

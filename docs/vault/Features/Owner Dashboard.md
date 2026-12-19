@@ -15,6 +15,7 @@ Admin area at `/owner/*`. Plan for the rest: [[Admin Dashboard Plan]] (phase 1 d
 - `/owner/chats` (manager): see [[AI Waiter]].
 - `/owner/ai` (manager to view and test, owner to save): AI settings — waiter and memory models, thinking level, switch the waiter off, test button. See [[AI Waiter]].
 - `/owner/menu` (manager): PetPooja fetch, changes since last review, backup copy, dish page gaps. See [[Menu and PetPooja]].
+- `/owner/orders` (manager): order history, filters, search, detail. See [[Table Ordering]].
 - `/owner/admins`, `/owner/log` (owner).
 - Shared top bar `components/OwnerNav.tsx`.
 

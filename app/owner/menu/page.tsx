@@ -80,6 +80,7 @@ export default async function OwnerMenuPage() {
               {diff.renamed.length ? <><h3 className="owner__h3">Renamed</h3><p className="owner__fine">A rename changes the dish&apos;s page address and photo name.</p><ul className="owner__list">{diff.renamed.map(x => <li key={x.id}><span>{x.from} → {x.to}</span></li>)}</ul></> : null}
               {diff.moved.length ? <><h3 className="owner__h3">Moved section</h3><ul className="owner__list">{diff.moved.map(x => <li key={x.id}><span>{x.name}</span><span className="owner__muted">{x.from} → {x.to}</span></li>)}</ul></> : null}
               {diff.diet.length ? <><h3 className="owner__h3">Veg / non-veg changed</h3><ul className="owner__list">{diff.diet.map(x => <li key={x.id}><span>⚠️ {x.name}</span><span className="owner__muted">{x.from} → {x.to}</span></li>)}</ul></> : null}
+              {diff.timed ? <p className="owner__fine">{diff.timed} dish{diff.timed > 1 ? 'es' : ''} in time-limited sections (e.g. weekday lunch) came or went with the hour; not counted as changes.</p> : null}
               {diff.described.length ? <><h3 className="owner__h3">Description changed</h3><ul className="owner__list">{diff.described.map(x => <li key={x.id}><span>{x.name}</span></li>)}</ul></> : null}
             </div>
           )}

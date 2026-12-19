@@ -1,4 +1,4 @@
-import { allSessions } from '@/lib/orders/store';
+import { allSessions, archiveClosed, everySession } from '@/lib/orders/store';
 import { getMenu } from '@/lib/petpooja';
 import { slugify } from '@/lib/photos';
 import { guestStore } from '@/lib/guests';
@@ -28,6 +28,7 @@ export interface DashboardData {
   };
   week: { day: string; revenue: number; tables: number }[];
   openTables: {
+    id: string;
     table: string;
     openedAt: string;
     status: TableSession['status'];
@@ -58,9 +59,10 @@ export interface DashboardData {
   };
 }
 
-export async function dashboardData(): Promise<DashboardData> {
+/** `history: false` (live tables page, polled every 30 s) skips reading finished tables: open ones only. */
+export async function dashboardData({ history = true } = {}): Promise<DashboardData> {
   const [sessions, menu, profiles, allReviews] = await Promise.all([
-    allSessions(),
+    history ? archiveClosed().catch(() => 0).then(() => everySession()) : allSessions(),
     getMenu(),
     guestStore.all(),
     reviews.listAll(),
@@ -114,6 +116,7 @@ export async function dashboardData(): Promise<DashboardData> {
     .filter(s => s.status !== 'closed')
     .sort((a, b) => Number(a.table) - Number(b.table) || a.table.localeCompare(b.table))
     .map(s => ({
+      id: s.id,
       table: s.table,
       openedAt: s.openedAt,
       status: s.status,

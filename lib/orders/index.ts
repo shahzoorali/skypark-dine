@@ -115,7 +115,7 @@ export async function placeOrder(input: {
       throw new OrderError('The bill for this table has been requested. Please ask our staff to add anything else.', 409);
     }
     if (!session) {
-      session = { id: `SP${Date.now()}`, table: input.table, openedAt: new Date().toISOString(), status: 'open', kots: [] };
+      session = { id: `SP${Date.now()}`, table: input.table, openedAt: new Date().toISOString(), status: 'open', kots: [], mode };
       sessions.push(session);
     }
     const recent = session.kots.filter(k => k.source === 'app' && Date.now() - Date.parse(k.createdAt) < 10 * 60 * 1000);
@@ -230,7 +230,7 @@ export async function applyCallback(event: string, body: Body): Promise<{ order_
         const table = str(body.table_no);
         let target = session ?? sessions.find(s => s.table === table && s.status !== 'closed');
         if (!target && table) {
-          target = { id: parentId || `POS${Date.now()}`, table, openedAt: new Date().toISOString(), status: 'open', kots: [] };
+          target = { id: parentId || `POS${Date.now()}`, table, openedAt: new Date().toISOString(), status: 'open', kots: [], mode: orderingMode() };
           sessions.push(target);
         }
         if (target) {

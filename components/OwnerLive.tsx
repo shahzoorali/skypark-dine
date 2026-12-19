@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { CloseTableButton } from '@/components/OwnerControls';
 import type { DashboardData } from '@/lib/owner/stats';
 
@@ -21,7 +22,7 @@ const KOT_STATUS: Record<string, string> = {
 };
 
 /** Tables ordering through the app right now, with each round and a close button. */
-export function LiveTables({ d }: { d: Pick<DashboardData, 'openTables'> }) {
+export function LiveTables({ d, links = false }: { d: Pick<DashboardData, 'openTables'>; links?: boolean }) {
   return (
       <section className="owner__card">
       <h2 className="owner__h2">Live tables <span className="owner__count">{d.openTables.length}</span></h2>
@@ -48,7 +49,10 @@ export function LiveTables({ d }: { d: Pick<DashboardData, 'openTables'> }) {
                   </li>
                 ))}
               </ol>
-              <CloseTableButton table={t.table} />
+              <div className="ochat__row">
+                <CloseTableButton table={t.table} />
+                {links ? <Link className="owner__link" prefetch={false} href={`/owner/orders/${encodeURIComponent(t.id)}`}>Details →</Link> : null}
+              </div>
             </li>
           ))}
         </ul>

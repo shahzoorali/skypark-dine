@@ -15,6 +15,8 @@ export interface TableSession {
   settled?: boolean;
   settleError?: string;
   closedAt?: string;
+  /** Ordering mode when the table opened; 'mock' tables never reached the kitchen. */
+  mode?: OrderingMode;
 }
 
 export type KotStatus = 'sending' | 'sent' | 'accepted' | 'rejected' | 'cancelled' | 'failed';

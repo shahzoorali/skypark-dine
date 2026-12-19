@@ -1863,3 +1863,4 @@ a.card:active { transform: scale(0.985); }
 .omenu__gap summary { cursor: pointer; }
 .omenu__up { color: #ff8a80; }
 .omenu__down { color: #7ee2a8; }
+.omenu__tag { font-size: 11px; padding: 1px 6px; border-radius: 6px; background: rgba(245,240,232,.12); color: var(--fg-on-inverse-2); vertical-align: middle; }

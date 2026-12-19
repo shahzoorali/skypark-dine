@@ -57,15 +57,16 @@ export async function getMenu(
   const source = activeSource();
   // A table number PetPooja does not know (a mistyped or old QR) must not
   // take the menu down: fall back to the default table's menu.
-  let raw;
+  let menu: Menu;
   try {
-    raw =
+    const raw =
       source === 'petpooja'
         ? await fetchDineInMenu(options.tableNo).catch(error => {
             if (!options.tableNo) throw error;
             return fetchDineInMenu();
           })
         : mockMenuResponse();
+    menu = normalizeMenu(raw, source);
   } catch (error) {
     // PetPooja down: keep menu pages up with the last good copy (not for
     // forced fetches — the health check and admin sync must see the failure).
@@ -78,7 +79,6 @@ export async function getMenu(
     return menu;
   }
 
-  const menu = normalizeMenu(raw, source);
   cache = { key, expiresAt: now + TTL_MS, menu };
   await saveLastGood(menu);
   return menu;

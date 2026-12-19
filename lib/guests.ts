@@ -204,6 +204,8 @@ export const guestStore: GuestStore = {
     if (sub && (await readDoc<{ id?: string } | null>(subKey(sub), () => null))?.id === id) await deleteDoc(subKey(sub));
     // And their saved waiter chats.
     await (await import('@/lib/chats')).forgetGuestChats(id).catch(() => {});
+    // And their link to payments on table bills.
+    await (await import('@/lib/orders/store')).forgetGuestInOrders(id).catch(error => console.error('[guests] could not unlink orders', error));
   },
   async signIn(currentId, account) {
     const indexed = await readDoc<{ id?: string } | null>(subKey(account.sub), () => null);
