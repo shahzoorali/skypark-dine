@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireOwner } from '@/lib/owner/auth';
+import { OwnerNav } from '@/components/OwnerNav';
 import { getChat, validChatId } from '@/lib/chats';
 import { ChatReview } from '@/components/OwnerChats';
 
@@ -12,13 +13,14 @@ const when = (iso: string) =>
   new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 export default async function OwnerChatPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireOwner();
+  const admin = await requireOwner('manager');
   const { id } = await params;
   const chat = validChatId(id) ? await getChat(id) : null;
   if (!chat) notFound();
 
   return (
     <main className="app owner">
+      <OwnerNav admin={admin} active="/owner/chats" />
       <header className="owner__head">
         <div>
           <h1 className="owner__title">Chat with {chat.firstName ?? (chat.signedIn ? 'a signed-in guest' : 'a guest')}</h1>

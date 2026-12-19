@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { requireOwner } from '@/lib/owner/auth';
+import { OwnerNav } from '@/components/OwnerNav';
 import { allChats, chatStats, getWaiterNotes, RETENTION_DAYS, type Chat } from '@/lib/chats';
 import { WaiterNotesForm } from '@/components/OwnerChats';
 
@@ -23,7 +24,7 @@ function matches(c: Chat, f: Filter) {
 type Props = { searchParams: Promise<{ f?: string }> };
 
 export default async function OwnerChatsPage({ searchParams }: Props) {
-  await requireOwner();
+  const admin = await requireOwner('manager');
   const f = ((await searchParams).f ?? 'all') as Filter;
   const filter: Filter = f in FILTERS ? f : 'all';
   const [chats, notes] = await Promise.all([allChats(), getWaiterNotes()]);
@@ -33,10 +34,11 @@ export default async function OwnerChatsPage({ searchParams }: Props) {
 
   return (
     <main className="app owner">
+      <OwnerNav admin={admin} active="/owner/chats" />
       <header className="owner__head">
         <div>
           <h1 className="owner__title">AI waiter chats</h1>
-          <p className="owner__sub"><Link href="/owner">← Dashboard</Link> · kept {RETENTION_DAYS} days</p>
+          <p className="owner__sub">kept {RETENTION_DAYS} days</p>
         </div>
       </header>
 

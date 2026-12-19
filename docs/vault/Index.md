@@ -13,7 +13,7 @@ Start with [[Architecture]].
 - [[Guests and Storage]] · [[Google Sign-in]] · [[Profile Journey]] · [[Phone Verification]]
 - [[Loyalty Card]] · [[Taste and Recommendations]] · [[AI Waiter]] · [[Dish Pages]]
 - [[Radio]] · [[Events]] · [[Merchandise]] · [[Community Placeholders]]
-- [[Owner Dashboard]] · [[Privacy Page]] · [[Branding and Icons]] · [[PWA Plan]]
+- [[Owner Dashboard]] · [[Admin Dashboard Plan]] · [[Privacy Page]] · [[Branding and Icons]] · [[PWA Plan]]
 
 ## Runbooks
 - [[Local Dev]] · [[Deploy]] · [[Secrets and Env]]

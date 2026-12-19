@@ -1,6 +1,6 @@
 # Secrets and Env
 
-Names only — never write values in the vault. Amplify settings are split between **app level** and **branch level** (`main`). Only names matching the `amplify.yml` whitelist reach the server: `MENU_SOURCE|MENU_CACHE_TTL_MS|PETPOOJA_*|ORDERING_MODE|OWNER_PASSWORD|OWNER_SESSION_SECRET|RAZORPAY_*|PUBLIC_BASE_URL|DATA_DIR|DOCS_TABLE|DOCS_REGION|REVIEWS_AUTO_APPROVE|GOOGLE_CLIENT_ID|GOOGLE_CLIENT_SECRET|WA_CHECK_URL|WA_CHECK_TOKEN|SMS_*`. `NEXT_PUBLIC_*` are baked in at build.
+Names only — never write values in the vault. Amplify settings are split between **app level** and **branch level** (`main`). Only names matching the `amplify.yml` whitelist reach the server: `MENU_SOURCE|MENU_CACHE_TTL_MS|PETPOOJA_*|ORDERING_MODE|OWNER_PASSWORD|OWNER_SESSION_SECRET|ADMIN_EMAILS|RAZORPAY_*|PUBLIC_BASE_URL|DATA_DIR|DOCS_TABLE|DOCS_REGION|REVIEWS_AUTO_APPROVE|GOOGLE_CLIENT_ID|GOOGLE_CLIENT_SECRET|WA_CHECK_URL|WA_CHECK_TOKEN|SMS_*`. `NEXT_PUBLIC_*` are baked in at build.
 
 | Name | Used by | On Amplify? |
 |---|---|---|
@@ -8,7 +8,7 @@ Names only — never write values in the vault. Amplify settings are split betwe
 | PETPOOJA_ORDER_BASE_URL, PETPOOJA_PLATFORM_ID/NAME, PETPOOJA_CALLBACK_SECRET, PETPOOJA_MENU_ENDPOINT | [[Table Ordering]] | yes (MENU_ENDPOINT local only) |
 | ORDERING_MODE | [[Table Ordering]] | yes (`mock`) |
 | NEXT_PUBLIC_ENABLE_ORDERING, NEXT_PUBLIC_ENABLE_TABLE_NUMBERS | flags | yes |
-| OWNER_PASSWORD, OWNER_SESSION_SECRET | [[Owner Dashboard]] | password yes; session secret not set |
+| OWNER_PASSWORD, OWNER_SESSION_SECRET, ADMIN_EMAILS | [[Owner Dashboard]] | password yes; session secret not set; ADMIN_EMAILS **not set yet** (needed for Google admin sign-in) |
 | RAZORPAY_KEY_ID/KEY_SECRET/WEBHOOK_SECRET | [[Payments and Razorpay]] | **no — keys pending** |
 | PUBLIC_BASE_URL | [[Google Sign-in]], links | yes |
 | DOCS_TABLE, DOCS_REGION | [[DynamoDB Document Store]] | yes |
