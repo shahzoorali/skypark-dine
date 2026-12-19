@@ -37,6 +37,9 @@ export interface Chat {
   reviewed?: boolean;
 }
 
+/** Short, readable conversation ID for admins, e.g. C-3F9A21B7. Guests never see it. */
+export const chatCode = (id: string) => `C-${id.replace(/-/g, '').slice(0, 8).toUpperCase()}`;
+
 export const validChatId = (id: unknown): id is string => typeof id === 'string' && VALID_ID.test(id);
 const key = (id: string) => `chat/${id}`;
 

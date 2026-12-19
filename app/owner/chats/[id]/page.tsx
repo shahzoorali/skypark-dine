@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireOwner } from '@/lib/owner/auth';
 import { OwnerNav } from '@/components/OwnerNav';
-import { getChat, validChatId } from '@/lib/chats';
+import { chatCode, getChat, validChatId } from '@/lib/chats';
+import { logView } from '@/lib/owner/log';
 import { ChatReview } from '@/components/OwnerChats';
 
 export const dynamic = 'force-dynamic';
@@ -17,6 +18,7 @@ export default async function OwnerChatPage({ params }: { params: Promise<{ id: 
   const { id } = await params;
   const chat = validChatId(id) ? await getChat(id) : null;
   if (!chat) notFound();
+  await logView(admin.email, 'viewed chat', chatCode(chat.id));
 
   return (
     <main className="app owner">
@@ -24,6 +26,8 @@ export default async function OwnerChatPage({ params }: { params: Promise<{ id: 
       <header className="owner__head">
         <div>
           <h1 className="owner__title">Chat with {chat.firstName ?? (chat.signedIn ? 'a signed-in guest' : 'a guest')}</h1>
+          <p className="owner__sub">Conversation ID <strong className="ochat__code">{chatCode(chat.id)}</strong> <span className="owner__muted">({chat.id})</span>
+            {chat.guestId ? <> · <Link href={`/owner/guests/${chat.guestId}`} prefetch={false}>Guest profile</Link></> : null}</p>
           <p className="owner__sub">
             <Link href="/owner/chats">← All chats</Link> · {when(chat.startedAt)}
             {chat.table ? ` · table ${chat.table}` : ''}{chat.dish ? ` · on “${chat.dish}”` : ''} · {chat.model}

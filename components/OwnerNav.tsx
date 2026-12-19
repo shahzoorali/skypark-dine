@@ -7,6 +7,7 @@ import type { Admin } from '@/lib/owner/auth';
 const LINKS = [
   { href: '/owner', label: 'Overview', min: 'manager' },
   { href: '/owner/live', label: 'Live tables', min: 'staff' },
+  { href: '/owner/guests', label: 'Guests', min: 'manager' },
   { href: '/owner/chats', label: 'AI chats', min: 'manager' },
   { href: '/owner/health', label: 'Health', min: 'manager' },
   { href: '/owner/admins', label: 'Admins', min: 'owner' },

@@ -24,3 +24,4 @@
 - `/owner/chats` (link on `/owner`): 7-day stats, filters (bad answers, errors, not reviewed), full conversations at `/owner/chats/<id>` with a review note.
 - **Instructions for the waiter** (doc `waiter-notes`): the owner's standing notes, added to every chat from the next message. The main lever for fixing what the review turns up.
 - APIs: `POST /api/waiter/feedback`, `POST /api/owner/chats` (owner only).
+- **Conversation ID** (admin only): `chatCode(id)` → `C-XXXXXXXX` (first 8 hex of the chat's UUID). Shown in the chat list, chat page (with full id and a link to the guest), and the guest page. `/owner/chats?q=` finds a chat by ID (with or without `C-`, ≥4 characters) or by words in it. Guests never see it.

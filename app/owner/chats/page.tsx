@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { requireOwner } from '@/lib/owner/auth';
 import { OwnerNav } from '@/components/OwnerNav';
-import { allChats, chatStats, getWaiterNotes, RETENTION_DAYS, type Chat } from '@/lib/chats';
+import { allChats, chatCode, chatStats, getWaiterNotes, RETENTION_DAYS, type Chat } from '@/lib/chats';
 import { WaiterNotesForm } from '@/components/OwnerChats';
 
 export const dynamic = 'force-dynamic';
@@ -21,16 +21,28 @@ function matches(c: Chat, f: Filter) {
   return true;
 }
 
-type Props = { searchParams: Promise<{ f?: string }> };
+type Props = { searchParams: Promise<{ f?: string; q?: string }> };
+
+/** Matches a conversation ID (C-XXXXXXXX, with or without C-, or the full id) or words in the messages. */
+function found(c: Chat, q: string) {
+  if (!q) return true;
+  const code = q.toUpperCase().replace(/^C-?/, '').replace(/[^0-9A-F]/g, '');
+  if (code.length >= 4 && chatCode(c.id).slice(2).startsWith(code)) return true;
+  if (c.id === q) return true;
+  const needle = q.toLowerCase();
+  return c.turns.some(t => t.text.toLowerCase().includes(needle));
+}
 
 export default async function OwnerChatsPage({ searchParams }: Props) {
   const admin = await requireOwner('manager');
-  const f = ((await searchParams).f ?? 'all') as Filter;
+  const sp = await searchParams;
+  const f = (sp.f ?? 'all') as Filter;
+  const q = (sp.q ?? '').trim().slice(0, 80);
   const filter: Filter = f in FILTERS ? f : 'all';
   const [chats, notes] = await Promise.all([allChats(), getWaiterNotes()]);
   const week = chats.filter(c => Date.parse(c.updatedAt) > Date.now() - 7 * 86400000);
   const s = chatStats(week);
-  const shown = chats.filter(c => matches(c, filter)).slice(0, 100);
+  const shown = chats.filter(c => matches(c, filter) && found(c, q)).slice(0, 100);
 
   return (
     <main className="app owner">
@@ -56,6 +68,11 @@ export default async function OwnerChatsPage({ searchParams }: Props) {
       </section>
 
       <section className="owner__card">
+        <form className="oadmin__add" action="/owner/chats" style={{ marginBottom: 12 }}>
+          <input name="q" defaultValue={q} placeholder="Conversation ID (C-…) or words in the chat" aria-label="Search chats" />
+          {filter !== 'all' ? <input type="hidden" name="f" value={filter} /> : null}
+          <button className="owner__btn owner__btn--ok">Search</button>
+        </form>
         <nav className="ochat__filters">
           {(Object.keys(FILTERS) as Filter[]).map(k => (
             <Link key={k} href={k === 'all' ? '/owner/chats' : `/owner/chats?f=${k}`} className={`chat__chip${k === filter ? ' chat__chip--yes' : ''}`}>
@@ -70,10 +87,10 @@ export default async function OwnerChatsPage({ searchParams }: Props) {
               const down = c.turns.filter(t => t.rating === -1).length, up = c.turns.filter(t => t.rating === 1).length;
               return (
                 <li key={c.id}>
-                  <Link href={`/owner/chats/${c.id}`} className="ochat__item">
+                  <Link href={`/owner/chats/${c.id}`} prefetch={false} className="ochat__item">
                     <span className="ochat__q">“{first.slice(0, 120)}”</span>
                     <span className="owner__muted">
-                      {when(c.updatedAt)} · {c.turns.filter(t => t.role === 'user').length} msgs · {c.firstName ?? (c.signedIn ? 'Signed in' : 'Guest')}
+                      <strong>{chatCode(c.id)}</strong> · {when(c.updatedAt)} · {c.turns.filter(t => t.role === 'user').length} msgs · {c.firstName ?? (c.signedIn ? 'Signed in' : 'Guest')}
                       {c.table ? ` · table ${c.table}` : ''}{up ? ` · 👍${up}` : ''}{down ? ` · 👎${down}` : ''}
                       {c.turns.some(t => t.failed) ? ' · ⚠️' : ''}{c.reviewed ? ' · ✓ reviewed' : ''}
                     </span>

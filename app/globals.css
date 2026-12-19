@@ -1844,3 +1844,11 @@ a.card:active { transform: scale(0.985); }
 .ohealth__strip { display: flex; align-items: center; gap: 4px; margin-bottom: var(--space-3); padding: 8px 12px; border-radius: 999px; background: rgba(48,164,108,.12); color: var(--fg-on-inverse); text-decoration: none; font-size: 13px; }
 .ohealth__strip strong { margin-left: 6px; }
 .ohealth__strip--bad { background: rgba(229,72,77,.15); }
+/* Admin guests */
+.oguest__dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0; font-size: 14px; }
+.oguest__dl dt { color: var(--fg-on-inverse-2); }
+.oguest__dl dd { margin: 0; overflow-wrap: anywhere; }
+.oguest__input { padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(245,240,232,.2); background: #1a1a1a; color: var(--fg-on-inverse); font: inherit; width: 100%; }
+.oguest__input--short { width: 160px; }
+.oguest__danger { border-color: #e5484d; color: #ff8a80; }
+.ochat__code { font-family: ui-monospace, monospace; letter-spacing: .5px; color: var(--skypark-orange); }

@@ -20,3 +20,10 @@ Names only — never write values in the vault. Amplify settings are split betwe
 | REVIEWS_AUTO_APPROVE, DATA_DIR | dev | no |
 
 EC2 secrets: `WA_CHECK_TOKEN` in `/home/ubuntu/shahzoor/wa.skyparkcafe.in/.env`, Baileys session in `./auth/`. SSH key file is on the owner's PC (`D:/Shahzoor/…pem`), never in the repo.
+
+## AWS permissions (no keys)
+The live app uses the Amplify compute role `skypark-dine-compute`, with inline policies:
+- `docs-table`: dynamodb GetItem, PutItem, DeleteItem, Scan on `skypark-dine-docs` (Scan/DeleteItem added 2026-12-19; before that the admin overview, AI chats, "forget me" and second-phone sign-in failed live).
+- `bedrock-kimi`: InvokeModel(+WithResponseStream) on Moonshot models and the `in.moonshotai.*` profiles.
+- `sms`: sns:Publish, sns:GetSMSSandboxAccountStatus.
+Local dev uses your own AWS profile, which hides missing role permissions — check `/owner/health` after deploying anything that touches AWS.

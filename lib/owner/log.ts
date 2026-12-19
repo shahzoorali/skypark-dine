@@ -18,6 +18,17 @@ export async function logAdmin(by: string, action: string, detail?: string) {
   }
 }
 
+const recentViews = new Map<string, number>();
+/** Logs that an admin opened something, at most once per 10 minutes per admin and item (per server). */
+export async function logView(by: string, what: string, detail: string) {
+  const key = `${by}|${what}|${detail}`;
+  const last = recentViews.get(key) ?? 0;
+  if (Date.now() - last < 10 * 60 * 1000) return;
+  recentViews.set(key, Date.now());
+  if (recentViews.size > 500) recentViews.clear();
+  await logAdmin(by, what, detail);
+}
+
 /** The last `days` days, newest first. */
 export async function readLog(days = 14): Promise<LogEntry[]> {
   const out: LogEntry[] = [];

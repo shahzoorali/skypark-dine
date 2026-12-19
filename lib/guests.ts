@@ -129,7 +129,7 @@ export interface LoyaltyCard {
   /** Rewards revealed (scratched) and not yet used. */
   rewardsAvailable: number;
   rewardsRedeemed: number;
-  history: { type: 'stamp' | 'spend' | 'gift' | 'scratch' | 'reward' | 'redeem'; at: string; paise?: number; ref?: string }[];
+  history: { type: 'stamp' | 'spend' | 'gift' | 'scratch' | 'reward' | 'redeem' | 'adjust'; at: string; paise?: number; ref?: string; /** Admin corrections: who and why. */ note?: string }[];
 }
 
 export interface CardPersonal {
