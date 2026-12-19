@@ -15,7 +15,7 @@ export const business = {
   email: 'contact@skyparkcafe.in',
   /** Usual opening hours, as shown to guests. */
   hours: 'Every day, 12 noon to 5 am',
-  gstin: '',
+  gstin: '36AALFB5690C2ZE',
   /** City whose courts handle disputes. */
   jurisdiction: 'Hyderabad',
   /** Working days for a refund to reach the guest after we start it. */
