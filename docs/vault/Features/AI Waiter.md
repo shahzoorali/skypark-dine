@@ -17,3 +17,10 @@
 
 ## Next levels (not built)
 3 predict next order, 4 cart building / call staff tools, 5 learn from outcomes. See the brainstorm in session history.
+
+## Chat review (owner)
+- Every exchange is saved as `chat/<chatId>` (`lib/chats.ts`): the guest's message, the reply, time to first word, errors, guest 👍/👎 with a reason (Wrong dish, Not on the menu, Wrong info, Not helpful). First name only for signed-in guests; never email or phone. Chat id lives in the tab's sessionStorage; "New chat" starts a new one.
+- Kept **90 days** (old chats are deleted when the owner opens the list); deleted with the guest on "forget me".
+- `/owner/chats` (link on `/owner`): 7-day stats, filters (bad answers, errors, not reviewed), full conversations at `/owner/chats/<id>` with a review note.
+- **Instructions for the waiter** (doc `waiter-notes`): the owner's standing notes, added to every chat from the next message. The main lever for fixing what the review turns up.
+- APIs: `POST /api/waiter/feedback`, `POST /api/owner/chats` (owner only).

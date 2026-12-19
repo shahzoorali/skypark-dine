@@ -42,7 +42,10 @@ export default async function OwnerPage() {
             <span className={`owner__mode owner__mode--${d.mode}`}>{MODE_LABEL[d.mode]}</span> · updates every 30 s
           </p>
         </div>
-        <LogoutButton />
+        <div className="ochat__row">
+          <a className="owner__btn" href="/owner/chats">AI waiter chats</a>
+          <LogoutButton />
+        </div>
       </header>
 
       <section className="owner__kpis" aria-label="Today">

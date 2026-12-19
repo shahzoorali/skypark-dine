@@ -1794,3 +1794,22 @@ a.card:active { transform: scale(0.985); }
 .mem__clear { justify-self: start; border: 0; background: none; color: #d9534f; font: inherit; font-weight: 700; cursor: pointer; padding: 0; }
 .mem__empty { margin: 0; font-size: 17px; opacity: .8; }
 .mem__note { margin: 0; font-size: 13px; opacity: .7; }
+.chat__rate { align-self: flex-start; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: -4px; }
+.chat__rate > button { border: 1px solid rgba(245,240,232,.15); background: none; border-radius: 999px; padding: 3px 9px; font-size: 14px; cursor: pointer; opacity: .55; filter: grayscale(1); }
+.chat__rate > button.is-on { opacity: 1; filter: none; border-color: var(--skypark-orange); }
+.chat__rate > .chat__reason { opacity: 1; filter: none; color: var(--fg-on-inverse); font-size: 12px; }
+.chat__thanks { font-size: 12px; color: var(--fg-on-inverse-2); }
+/* Owner: AI waiter chats */
+.ochat__notes { display: grid; gap: 10px; }
+.ochat__notes textarea { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(245,240,232,.2); background: #1a1a1a; color: var(--fg-on-inverse); font: inherit; font-size: 14px; resize: vertical; }
+.ochat__row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.ochat__filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.ochat__filters a { text-decoration: none; }
+.ochat__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ochat__item { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.04); color: var(--fg-on-inverse); text-decoration: none; }
+.ochat__item:hover { background: rgba(255,255,255,.08); }
+.ochat__q { font-weight: 700; }
+.ochat__log { display: flex; flex-direction: column; gap: 10px; }
+.ochat__turn { display: flex; flex-direction: column; gap: 3px; }
+.ochat__turn--user { align-items: flex-end; }
+.ochat__turn .chat__bubble { max-width: 85%; margin: 0; }

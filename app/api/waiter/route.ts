@@ -1,6 +1,7 @@
 import { ConverseStreamCommand, type Message } from '@aws-sdk/client-bedrock-runtime';
 import { after } from 'next/server';
 import { bedrock, BOT_MODEL } from '@/lib/bedrock';
+import { getWaiterNotes, logExchange, validChatId, type ChatTurn } from '@/lib/chats';
 import { knownGuest, learnFromChat, memoryState, type MemoryState } from '@/lib/memory';
 import { getMenu } from '@/lib/petpooja';
 import { findDish } from '@/lib/dish';
@@ -34,7 +35,7 @@ export async function POST(request: Request) {
     return Response.json({ error: 'Let’s take a short break — try again in a few minutes.' }, { status: 429 });
   }
 
-  let body: { messages?: unknown; dishSlug?: unknown; table?: unknown };
+  let body: { messages?: unknown; dishSlug?: unknown; table?: unknown; chatId?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -97,6 +98,27 @@ export async function POST(request: Request) {
   const abort = new AbortController();
   let finishReply!: (reply: string) => void;
   const replyDone = new Promise<string>(resolve => (finishReply = resolve));
+  const started = Date.now();
+  let firstWordMs: number | undefined;
+  let failed = false;
+  const notes = (await getWaiterNotes()).text;
+
+  // Save the exchange for the owner's review (owner dashboard → Chats).
+  const chatId = body.chatId;
+  if (validChatId(chatId)) {
+    after(async () => {
+      const reply = await replyDone;
+      const turn: ChatTurn = { role: 'assistant', text: reply || '(no reply)', at: new Date().toISOString(), firstWordMs, ...(failed || !reply ? { failed: true } : {}) };
+      try {
+        await logExchange(chatId, {
+          guestId: profile?.id, signedIn: !!profile?.account, firstName: profile?.account ? profile.details?.firstName : undefined,
+          table, dish: dish?.item.name, model: BOT_MODEL,
+        }, turns.at(-1)!.text, turn);
+      } catch (error) {
+        console.error('[waiter log]', error);
+      }
+    });
+  }
 
   // After the reply has gone out: quietly note anything worth remembering.
   if (memory === 'on' && profile) {
@@ -118,7 +140,12 @@ export async function POST(request: Request) {
       try {
         const response = await bedrock().send(new ConverseStreamCommand({
           modelId: BOT_MODEL,
-          system: [{ text: WAITER_INSTRUCTIONS }, { text: menuForPrompt(menu) }, { text: context }],
+          system: [
+            { text: WAITER_INSTRUCTIONS },
+            ...(notes ? [{ text: `Notes from the cafe owner (follow them):\n${notes}` }] : []),
+            { text: menuForPrompt(menu) },
+            { text: context },
+          ],
           messages,
           // Light thinking keeps the first words quick; the budget covers it and a short reply.
           inferenceConfig: { maxTokens: 2000 },
@@ -127,6 +154,7 @@ export async function POST(request: Request) {
         for await (const event of response.stream ?? []) {
           const text = event.contentBlockDelta?.delta?.text;
           if (text) {
+            firstWordMs ??= Date.now() - started;
             reply += text;
             controller.enqueue(encoder.encode(text));
           }
@@ -136,6 +164,7 @@ export async function POST(request: Request) {
         }
       } catch (error) {
         if (!abort.signal.aborted) {
+          failed = true;
           console.error('[waiter]', error);
           controller.enqueue(encoder.encode('\n\nSorry, I lost my train of thought. Please ask me again.'));
         }

@@ -202,6 +202,8 @@ export const guestStore: GuestStore = {
     // Forget the Google-account link too, if it still points here.
     const sub = profile?.account?.sub;
     if (sub && (await readDoc<{ id?: string } | null>(subKey(sub), () => null))?.id === id) await deleteDoc(subKey(sub));
+    // And their saved waiter chats.
+    await (await import('@/lib/chats')).forgetGuestChats(id).catch(() => {});
   },
   async signIn(currentId, account) {
     const indexed = await readDoc<{ id?: string } | null>(subKey(account.sub), () => null);

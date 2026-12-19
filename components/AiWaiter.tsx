@@ -5,7 +5,20 @@ import { FoodIcon } from '@/components/FoodIcons';
 import { OrderBar } from '@/components/Ordering';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 
-type Turn = { role: 'user' | 'assistant'; text: string };
+type Turn = { role: 'user' | 'assistant'; text: string; rating?: 1 | -1; reason?: string };
+
+const CHAT_ID_KEY = 'skypark-waiter-chat';
+const newChatId = () => (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+function chatId(): string {
+  try {
+    let id = sessionStorage.getItem(CHAT_ID_KEY);
+    if (!id) sessionStorage.setItem(CHAT_ID_KEY, (id = newChatId()));
+    return id;
+  } catch {
+    return newChatId();
+  }
+}
+const BAD_REASONS = ['Wrong dish', 'Not on the menu', 'Wrong info', 'Not helpful'];
 
 export interface WaiterDish {
   name: string;
@@ -82,7 +95,7 @@ export function AiWaiter({
       const response = await fetch('/api/waiter', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: history, dishSlug, table }),
+        body: JSON.stringify({ messages: history.map(({ role, text }) => ({ role, text })), dishSlug, table, chatId: chatId() }),
         signal: controller.signal,
       });
       if (!response.ok || !response.body) {
@@ -125,7 +138,18 @@ export function AiWaiter({
     dialogRef.current?.close();
   }
 
+  function rate(index: number, rating: 1 | -1 | undefined, reason?: string) {
+    const replyIndex = turns.slice(0, index + 1).filter(t => t.role === 'assistant').length - 1;
+    setTurns(turns.map((t, i) => (i === index ? { ...t, rating, reason } : t)));
+    fetch('/api/waiter/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chatId: chatId(), reply: replyIndex, rating: rating ?? null, reason }),
+    }).catch(() => {});
+  }
+
   function restart() {
+    try { sessionStorage.removeItem(CHAT_ID_KEY); } catch {}
     abortRef.current?.abort();
     setTurns([]);
     setError(undefined);
@@ -171,13 +195,27 @@ export function AiWaiter({
                 </p>
               ) : null}
               {turns.map((turn, i) => (
-                <p key={i} className={`chat__bubble chat__bubble--${turn.role}`}>
-                  {turn.role === 'assistant' ? (
-                    turn.text ? <Linked text={turn.text} dishes={dishes} table={table} /> : <Dots />
-                  ) : (
-                    turn.text
-                  )}
-                </p>
+                <Fragment key={i}>
+                  <p className={`chat__bubble chat__bubble--${turn.role}`}>
+                    {turn.role === 'assistant' ? (
+                      turn.text ? <Linked text={turn.text} dishes={dishes} table={table} /> : <Dots />
+                    ) : (
+                      turn.text
+                    )}
+                  </p>
+                  {turn.role === 'assistant' && turn.text && !(busy && i === turns.length - 1) ? (
+                    <div className="chat__rate">
+                      <button type="button" aria-label="Good answer" aria-pressed={turn.rating === 1}
+                        className={turn.rating === 1 ? 'is-on' : ''} onClick={() => rate(i, turn.rating === 1 ? undefined : 1)}>👍</button>
+                      <button type="button" aria-label="Bad answer" aria-pressed={turn.rating === -1}
+                        className={turn.rating === -1 ? 'is-on' : ''} onClick={() => rate(i, turn.rating === -1 ? undefined : -1)}>👎</button>
+                      {turn.rating === -1 && !turn.reason ? BAD_REASONS.map(r => (
+                        <button key={r} type="button" className="chat__reason" onClick={() => rate(i, -1, r)}>{r}</button>
+                      )) : null}
+                      {turn.rating ? <span className="chat__thanks">{turn.reason ? `${turn.reason} · ` : ''}Thanks!</span> : null}
+                    </div>
+                  ) : null}
+                </Fragment>
               ))}
               {error ? <p className="chat__error" role="alert">{error}</p> : null}
               {memory === 'ask' && !busy ? (
@@ -220,7 +258,7 @@ export function AiWaiter({
                 </svg>
               </button>
             </form>
-            <p className="chat__disclaimer">AI can make mistakes. Check allergens with our staff.</p>
+            <p className="chat__disclaimer">AI can make mistakes. Check allergens with our staff. Chats are kept 90 days to improve the waiter.</p>
           </div>
         </dialog>
       ) : null}
