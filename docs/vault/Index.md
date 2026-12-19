@@ -26,6 +26,7 @@ Start with [[Architecture]].
 - [[Baileys for WhatsApp Check]] · [[Ordering Stays in Mock Mode]] · [[Menu Changes Are Reviewed, Not Published]] · [[Finished Tables Move to Their Own Records]] · [[Tables Keep the Mode They Opened In]]
 
 ## Sessions
+- [[2026-12-19-admin-payments-waiter]] — latest handoff
 - [[Templates/Session|Session template]] — copy into `Sessions/` for handoffs.
 
 ## Existing repo docs
