@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { markPaid } from '@/lib/orders';
 import { webhookSignatureValid } from '@/lib/payments/razorpay';
+import { markSeen } from '@/lib/owner/health';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,6 +19,7 @@ export async function POST(request: Request) {
     event?: string;
     payload?: { payment?: { entity?: { id?: string; order_id?: string; status?: string } } };
   };
+  await markSeen('razorpay-webhook', event.event);
   const payment = event.payload?.payment?.entity;
   if (event.event === 'payment.captured' && payment?.order_id && payment.id) {
     await markPaid(payment.order_id, payment.id);

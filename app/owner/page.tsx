@@ -4,6 +4,7 @@ import { dashboardData } from '@/lib/owner/stats';
 import Link from 'next/link';
 import { AutoRefresh, ReviewActions } from '@/components/OwnerControls';
 import { OwnerNav } from '@/components/OwnerNav';
+import { HealthStrip } from '@/components/OwnerHealth';
 import { allChats, chatStats } from '@/lib/chats';
 import { FoodIcon } from '@/components/FoodIcons';
 
@@ -33,6 +34,7 @@ export default async function OwnerPage() {
         </div>
       </header>
 
+      <HealthStrip />
       <section className="owner__kpis" aria-label="Today">
         <div className="kpi"><FoodIcon name="gift" size={34} /><span className="kpi__value">{rupees(d.today.revenue)}</span><span className="kpi__label">Paid in the app ({d.today.payments})</span></div>
         <div className="kpi"><FoodIcon name="cloche" size={34} /><span className="kpi__value">{d.today.tablesServed}</span><span className="kpi__label">Tables ordered</span></div>

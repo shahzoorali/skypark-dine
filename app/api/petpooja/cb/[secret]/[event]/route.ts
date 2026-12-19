@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { timingSafeEqual } from 'node:crypto';
 import { applyCallback } from '@/lib/orders';
 import { istStamp } from '@/lib/orders/petpooja';
+import { markSeen } from '@/lib/owner/health';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,6 +31,7 @@ export async function POST(
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const result = body ? await applyCallback(event, body) : null;
   const ok = result !== null;
+  await markSeen('petpooja-callback', `${event}${ok ? '' : ', rejected'}`);
   return NextResponse.json(
     { status_code: ok ? 200 : 400, success: ok, message: ok ? 'success' : 'Invalid data', timestamp: istStamp(), ...(result ?? {}) },
     { status: ok ? 200 : 400 },

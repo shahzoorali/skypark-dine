@@ -20,3 +20,10 @@ Admin area at `/owner/*`. Plan for the rest: [[Admin Dashboard Plan]] (phase 1 d
 `lib/owner/log.ts`: doc per IST day `admin-log/YYYY-MM-DD`; logs sign-ins (and refusals), sign-outs, admin changes, closed tables, review decisions, waiter instructions, chat reviews. `/owner/log` shows 14 days.
 
 Stats: `lib/owner/stats.ts` (guest stats scan all guests — fine at café scale, [[Guests and Storage]]).
+
+## Health (`/owner/health`, manager)
+`lib/owner/health.ts`, API `GET /api/owner/health` (`?fresh=1` runs now; at most once per 20 s per server, since it calls Bedrock). Checks in parallel, 12 s timeout each, no secret values ever shown:
+database write+read (`health-ping`), Kimi K3 and K2.5 tiny prompts, PetPooja menu (forced fetch, dish count), ordering mode + last till callback, Razorpay keys (test/live, webhook last seen), Google config + `ADMIN_EMAILS`, WhatsApp service `/health` (linked?), SMS (mode, SNS sandbox, DLT).
+- "Last heard from": `markSeen()` in the PetPooja callback and Razorpay webhook → doc `health-seen`.
+- Settings list shows which env names are set (never values). Build info from `BUILD_JOB_ID/COMMIT/BRANCH/AT`, written by `amplify.yml`.
+- The overview shows a one-line strip from the last report (≤10 min old, doc `health-last`).

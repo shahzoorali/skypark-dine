@@ -25,7 +25,7 @@ Status: **planned** (2026-12-19). Grows the current [[Owner Dashboard]] (`/owner
 
 ## Phases
 1. ~~Google admin login, roles, audit log, nav shell, Overview~~ **done 2026-12-19**
-2. Health page (~1 day)
+2. ~~Health page~~ **done 2026-12-19**
 3. Guests list and detail (~2 days)
 4. AI model settings with test button (~1 day)
 5. Menu sync with diff and snapshot (~2 days)

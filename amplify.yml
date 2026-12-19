@@ -9,6 +9,11 @@ frontend:
         # Amplify only exposes console env vars at build time; write the
         # server-side ones to .env.production so the SSR runtime can read them.
         - env | grep -E '^(MENU_SOURCE|MENU_CACHE_TTL_MS|PETPOOJA_|ORDERING_MODE|OWNER_PASSWORD|OWNER_SESSION_SECRET|ADMIN_EMAILS|RAZORPAY_|PUBLIC_BASE_URL|DATA_DIR|DOCS_TABLE|DOCS_REGION|REVIEWS_AUTO_APPROVE|GOOGLE_CLIENT_ID|GOOGLE_CLIENT_SECRET|WA_CHECK_URL|WA_CHECK_TOKEN|SMS_|BOT_|MEMORY_MODEL|BEDROCK_REGION|LOYALTY_STAFF_PIN)' >> .env.production
+        # Which build is running, for the admin health page.
+        - echo "BUILD_JOB_ID=$AWS_JOB_ID" >> .env.production
+        - echo "BUILD_COMMIT=$AWS_COMMIT_ID" >> .env.production
+        - echo "BUILD_BRANCH=$AWS_BRANCH" >> .env.production
+        - echo "BUILD_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> .env.production
         - npm run build
   artifacts:
     baseDirectory: .next
