@@ -22,5 +22,12 @@ export const business = {
   refundDays: '5–7',
 };
 
+/** Outside links the AI waiter's replies may point to (the chat links these words; the model never writes URLs). */
+export const outsideLinks = {
+  Zomato: 'https://www.zomato.com/hyderabad/skypark-cafe-1-banjara-hills/order',
+  Swiggy: 'https://www.swiggy.com/city/hyderabad/skypark-cafe-road-no-12-banjara-hills-rest76601',
+  '@skyparkcafe': 'https://www.instagram.com/skyparkcafe/',
+} as const;
+
 export const businessName = () => business.legalName ? `${business.legalName} (trading as ${business.tradeName})` : business.tradeName;
 export const fullAddress = () => [business.address, business.city, business.state, business.pincode].filter(Boolean).join(', ');

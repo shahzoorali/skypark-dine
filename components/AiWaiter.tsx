@@ -1,5 +1,6 @@
 'use client';
 
+import { outsideLinks } from '@/config/business';
 import Link from 'next/link';
 import { FoodIcon } from '@/components/FoodIcons';
 import { OrderBar } from '@/components/Ordering';
@@ -275,11 +276,10 @@ export function AiWaiter({
   );
 }
 
-/** Turns dish names in a reply into links to their pages. */
+/** Turns dish names in a reply into links to their pages, and a few fixed names (Zomato, Swiggy, @skyparkcafe) into outside links. */
 function Linked({ text, dishes, table }: { text: string; dishes: WaiterDish[]; table?: string }) {
   const pattern = useMemo(() => {
-    const names = dishes
-      .map(dish => dish.name)
+    const names = [...Object.keys(outsideLinks), ...dishes.map(dish => dish.name)]
       .filter(name => name.length > 3)
       .sort((a, b) => b.length - a.length)
       .map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
@@ -291,6 +291,8 @@ function Linked({ text, dishes, table }: { text: string; dishes: WaiterDish[]; t
   return (
     <>
       {text.split(pattern).map((part, i) => {
+        const outside = i % 2 === 1 ? OUTSIDE.get(part.toLowerCase()) : undefined;
+        if (outside) return <a key={i} className="chat__dish" href={outside} target="_blank" rel="noopener noreferrer">{part}</a>;
         const slug = i % 2 === 1 ? bySlug.get(part.toLowerCase()) : undefined;
         return slug ? (
           <Link key={i} className="chat__dish" href={`/dish/${slug}${table ? `?table=${encodeURIComponent(table)}` : ''}`}>
@@ -303,6 +305,8 @@ function Linked({ text, dishes, table }: { text: string; dishes: WaiterDish[]; t
     </>
   );
 }
+
+const OUTSIDE = new Map(Object.entries(outsideLinks).map(([k, v]) => [k.toLowerCase(), v]));
 
 function Dots() {
   return <span className="chat__dots" aria-label="Thinking"><i /><i /><i /></span>;
