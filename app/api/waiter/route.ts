@@ -1,5 +1,6 @@
 import { ConverseStreamCommand, type Message } from '@aws-sdk/client-bedrock-runtime';
-import { bedrock, BOT_MODEL } from '@/lib/bedrock';
+import { bedrock } from '@/lib/bedrock';
+import { aiSettings } from '@/lib/aiSettings';
 import { getWaiterNotes, logExchange, validChatId, type ChatTurn } from '@/lib/chats';
 import { knownGuest, memoryState, type MemoryState } from '@/lib/memory';
 import { getMenu } from '@/lib/petpooja';
@@ -32,6 +33,11 @@ export async function POST(request: Request) {
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'local';
   if (throttled(ip)) {
     return Response.json({ error: 'Let’s take a short break — try again in a few minutes.' }, { status: 429 });
+  }
+
+  const ai = await aiSettings();
+  if (ai.waiterOff) {
+    return Response.json({ error: 'The AI waiter is resting right now. Please ask our staff — they’re happy to help.' }, { status: 503 });
   }
 
   let body: { messages?: unknown; dishSlug?: unknown; table?: unknown; chatId?: unknown };
@@ -108,7 +114,7 @@ export async function POST(request: Request) {
     try {
       await logExchange(chatId, {
         guestId: profile?.id, signedIn: !!profile?.account, firstName: profile?.account ? profile.details?.firstName : undefined,
-        table, dish: dish?.item.name, model: BOT_MODEL,
+        table, dish: dish?.item.name, model: ai.botModel,
       }, turns.at(-1)!.text, turn);
     } catch (error) {
       console.error('[waiter log]', error);
@@ -121,7 +127,7 @@ export async function POST(request: Request) {
       let reply = '';
       try {
         const response = await bedrock().send(new ConverseStreamCommand({
-          modelId: BOT_MODEL,
+          modelId: ai.botModel,
           system: [
             { text: WAITER_INSTRUCTIONS },
             ...(notes ? [{ text: `Notes from the cafe owner (follow them):\n${notes}` }] : []),
@@ -131,7 +137,7 @@ export async function POST(request: Request) {
           messages,
           // Light thinking keeps the first words quick; the budget covers it and a short reply.
           inferenceConfig: { maxTokens: 2000 },
-          additionalModelRequestFields: { reasoning_effort: process.env.BOT_EFFORT || 'low' },
+          additionalModelRequestFields: { reasoning_effort: ai.botEffort },
         }), { abortSignal: abort.signal });
         for await (const event of response.stream ?? []) {
           const text = event.contentBlockDelta?.delta?.text;

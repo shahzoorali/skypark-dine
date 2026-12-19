@@ -13,6 +13,7 @@ Admin area at `/owner/*`. Plan for the rest: [[Admin Dashboard Plan]] (phase 1 d
 - `/owner` Overview (manager): today's KPIs, live tables summary, AI waiter 7-day stats, week chart, top dishes, sold out, guests, reviews.
 - `/owner/live` (staff): open tables with rounds and Close (`components/OwnerLive.tsx`).
 - `/owner/chats` (manager): see [[AI Waiter]].
+- `/owner/ai` (manager to view and test, owner to save): AI settings — waiter and memory models, thinking level, switch the waiter off, test button. See [[AI Waiter]].
 - `/owner/admins`, `/owner/log` (owner).
 - Shared top bar `components/OwnerNav.tsx`.
 

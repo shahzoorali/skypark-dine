@@ -1,6 +1,7 @@
 import { ConverseCommand } from '@aws-sdk/client-bedrock-runtime';
 import { randomUUID } from 'node:crypto';
-import { bedrock, MEMORY_MODEL } from '@/lib/bedrock';
+import { bedrock } from '@/lib/bedrock';
+import { aiSettings, takesTemperature } from '@/lib/aiSettings';
 import { giftThresholdPaise } from '@/config/loyalty';
 import { guestStore, type GuestMemory, type GuestProfile, type MemoryKind } from '@/lib/guests';
 
@@ -114,14 +115,15 @@ export async function learnFromChat(guestId: string, turns: { role: 'user' | 'as
   if (!profile || memoryState(profile) !== 'on') return;
   const saved = profile.memory?.facts ?? [];
   const chat = turns.slice(-6).map(t => `${t.role === 'user' ? 'GUEST' : 'WAITER'}: ${t.text}`).join('\n');
+  const modelId = (await aiSettings()).memoryModel;
   const result = await bedrock().send(new ConverseCommand({
-    modelId: MEMORY_MODEL,
+    modelId,
     system: [{ text: LEARN_PROMPT }],
     messages: [{
       role: 'user',
       content: [{ text: `Saved facts:\n${saved.map(f => `${f.id}: ${f.text}`).join('\n') || '(none)'}\n\nLatest chat:\n${chat}` }],
     }],
-    inferenceConfig: { maxTokens: 1200, temperature: 0.2 },
+    inferenceConfig: { maxTokens: 1200, ...(takesTemperature(modelId) ? { temperature: 0.2 } : {}) },
   }));
   const text = result.output?.message?.content?.map(c => c.text ?? '').join('') ?? '';
   const learned = parseJson(text);

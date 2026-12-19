@@ -1852,3 +1852,9 @@ a.card:active { transform: scale(0.985); }
 .oguest__input--short { width: 160px; }
 .oguest__danger { border-color: #e5484d; color: #ff8a80; }
 .ochat__code { font-family: ui-monospace, monospace; letter-spacing: .5px; color: var(--skypark-orange); }
+/* Admin AI settings */
+.oai__grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.oai__grid label { display: grid; gap: 6px; font-size: 14px; }
+.oai__grid select { padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(245,240,232,.2); background: #1a1a1a; color: var(--fg-on-inverse); font: inherit; }
+.oai__result { margin-top: 12px; padding: 12px; border-radius: 12px; background: rgba(245,240,232,.05); }
+.oai__reply { white-space: pre-wrap; margin: 6px 0 0; }

@@ -25,3 +25,11 @@
 - **Instructions for the waiter** (doc `waiter-notes`): the owner's standing notes, added to every chat from the next message. The main lever for fixing what the review turns up.
 - APIs: `POST /api/waiter/feedback`, `POST /api/owner/chats` (owner only).
 - **Conversation ID** (admin only): `chatCode(id)` → `C-XXXXXXXX` (first 8 hex of the chat's UUID). Shown in the chat list, chat page (with full id and a link to the guest), and the guest page. `/owner/chats?q=` finds a chat by ID (with or without `C-`, ≥4 characters) or by words in it. Guests never see it.
+
+## AI settings (`/owner/ai`, admin phase 4)
+- `lib/aiSettings.ts`: doc `bot-settings` `{botModel, botEffort, memoryModel, waiterOff, updatedAt, updatedBy}`, cached 30 s per server; unset → `BOT_MODEL` / `BOT_EFFORT` / `MEMORY_MODEL`. Used by `/api/waiter`, `learnFromChat` and the health checks.
+- Allow-list only: Kimi K3 (`in.moonshotai.kimi-k3`), K3.1 (`in.moonshotai.kimi-k3.1`), K2.5 (`moonshotai.kimi-k2.5`). K2 Thinking left out: 4–9 s and not covered by the IAM policy (`moonshot.*`, not `moonshotai.*`).
+- **K3/K3.1 reject `temperature`** — `takesTemperature(id)` decides per model (memory pass).
+- `POST /api/owner/ai`: `test` (manager+; real waiter prompt + menu + owner notes, not saved as a chat, 1 per 5 s per admin, 45 s timeout; returns first-word/total time and tokens incl. cached) and `save` (owner; logged as "changed AI settings" with old → new).
+- **Switch the waiter off**: `waiterOff` → `/api/waiter` returns 503 "The AI waiter is resting right now. Please ask our staff…"; health shows a warning.
+- Measured 19 Dec (cold coffee question, low): K3 first word 1.6 s, K3.1 1.7 s, K2.5 0.8 s. Bedrock caches the ~12.5k-token menu prompt.

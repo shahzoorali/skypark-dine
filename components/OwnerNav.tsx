@@ -9,6 +9,7 @@ const LINKS = [
   { href: '/owner/live', label: 'Live tables', min: 'staff' },
   { href: '/owner/guests', label: 'Guests', min: 'manager' },
   { href: '/owner/chats', label: 'AI chats', min: 'manager' },
+  { href: '/owner/ai', label: 'AI settings', min: 'manager' },
   { href: '/owner/health', label: 'Health', min: 'manager' },
   { href: '/owner/admins', label: 'Admins', min: 'owner' },
   { href: '/owner/log', label: 'Log', min: 'owner' },

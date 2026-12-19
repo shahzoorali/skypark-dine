@@ -1,7 +1,8 @@
 import { ConverseCommand } from '@aws-sdk/client-bedrock-runtime';
 import { GetSMSSandboxAccountStatusCommand, SNSClient } from '@aws-sdk/client-sns';
 import { readDoc, updateDoc } from '@/lib/docStore';
-import { bedrock, BOT_MODEL, MEMORY_MODEL } from '@/lib/bedrock';
+import { bedrock } from '@/lib/bedrock';
+import { aiSettings } from '@/lib/aiSettings';
 import { getMenu } from '@/lib/petpooja';
 import { googleConfigured } from '@/lib/googleAuth';
 import { bootstrapOwners } from '@/lib/owner/admins';
@@ -176,8 +177,8 @@ export async function runHealth(): Promise<HealthReport> {
   const seen = await readDoc<Seen>(SEEN, () => ({})).catch(() => ({} as Seen));
   const checks = await Promise.all([
     timed('db', 'Database', database),
-    timed('bot', 'AI waiter model', () => model(BOT_MODEL, true)),
-    timed('memory', 'AI memory model', () => model(MEMORY_MODEL, false)),
+    timed('bot', 'AI waiter model', async () => { const ai = await aiSettings(); const r = await model(ai.botModel, true); return ai.waiterOff ? { status: 'warn' as Status, detail: `${r.detail} — but the waiter is switched OFF in AI settings` } : r; }),
+    timed('memory', 'AI memory model', async () => model((await aiSettings()).memoryModel, false)),
     timed('menu', 'PetPooja menu', menu),
     timed('orders', 'PetPooja ordering', () => ordering(seen)),
     timed('razorpay', 'Razorpay payments', () => razorpay(seen)),
