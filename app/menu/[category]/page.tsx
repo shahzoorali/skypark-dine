@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { CatNavScroll } from '@/components/CatNavScroll';
 import { CategoryIcon } from '@/components/CategoryIcons';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
@@ -42,29 +43,30 @@ export default async function CategoryPage({ params, searchParams }: Props) {
         </Link>
       </div>
 
-      <nav className="catnav catnav--links" aria-label="Menu sections">
-        <div className="catnav__scroll">
-          {menu.categories.map(other => (
-            <Link
-              key={other.id}
-              href={withQuery(`/menu/${categorySlug(other)}`, keep)}
-              className="pill"
-              aria-current={other.id === category.id ? 'page' : undefined}
-              scroll={false}
-            >
-              <CategoryIcon name={other.name} size={24} />
-              {other.name}
-            </Link>
-          ))}
-        </div>
-      </nav>
-
       <MenuSections
         categories={[category]}
         source={menu.source}
         arDemo={ar === 'demo'}
         tableNo={table}
         hideNav
+        nav={
+          <nav className="catnav catnav--links" aria-label="Menu sections">
+            <CatNavScroll>
+              {menu.categories.map(other => (
+                <Link
+                  key={other.id}
+                  href={withQuery(`/menu/${categorySlug(other)}`, keep)}
+                  className="pill"
+                  aria-current={other.id === category.id ? 'page' : undefined}
+                  scroll={false}
+                >
+                  <CategoryIcon name={other.name} size={24} />
+                  {other.name}
+                </Link>
+              ))}
+            </CatNavScroll>
+          </nav>
+        }
       />
 
       <AiWaiter dishes={waiterDishes(menu)} table={table} />

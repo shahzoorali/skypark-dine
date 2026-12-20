@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { GoogleButton } from '@/components/Guest';
@@ -46,9 +47,11 @@ export function ProfileJourney({ next, countries, diets, allergies, foundVia }: 
   if (!view) return <div className="pj pj--loading" aria-busy="true" />;
   if (!view.signedIn) {
     return (
-      <div className="pj">
+      <div className="pj pj--gate">
         <h1 className="pj__head">Sign in first</h1>
+        <p className="pj__gate-text">Your profile and loyalty card are saved to your Google account, so they work on any phone.</p>
         <GoogleButton label="Sign in with Google" className="lgate__btn" returnTo={`/profile?next=${encodeURIComponent(next)}`} />
+        <Link href="/" className="pj__gate-back">Back to the menu</Link>
       </div>
     );
   }

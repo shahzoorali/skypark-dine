@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Menu, MenuCategory } from '@/lib/menu';
 import { CategoryNav } from './CategoryNav';
 import { MenuItemCard } from './MenuItemCard';
@@ -14,6 +14,7 @@ export function MenuSections({
   tableNo,
   initialQuery,
   hideNav = false,
+  nav,
 }: {
   categories: MenuCategory[];
   source: Menu['source'];
@@ -22,6 +23,8 @@ export function MenuSections({
   initialQuery?: string;
   /** Category pages bring their own section links. */
   hideNav?: boolean;
+  /** Rendered where the section chips go (category pages pass their link chips). */
+  nav?: ReactNode;
 }) {
   const [query, setQuery] = useState(initialQuery ?? '');
   const [vegOnly, setVegOnly] = useState(false);
@@ -65,7 +68,7 @@ export function MenuSections({
         if (visible?.target.id) setActiveId(visible.target.id);
       },
       // Top band only, so the "current" section is the one under the nav.
-      { rootMargin: '-120px 0px -70% 0px', threshold: 0 },
+      { rootMargin: '-185px 0px -65% 0px', threshold: 0 },
     );
 
     for (const element of sectionRefs.current.values()) observer.observe(element);
@@ -102,6 +105,7 @@ export function MenuSections({
         </button>
       </div>
 
+      {nav}
       {hideNav ? null : (
         <CategoryNav
           categories={visibleCategories}

@@ -422,8 +422,8 @@ export function OrderBar({ table }: { table?: string }) {
 
                   {kots.length === 0 ? (
                     <div className="order__who">
-                      <input placeholder="Your name (optional)" maxLength={40} value={name} onChange={e => setName(e.target.value)} aria-label="Your name" />
-                      <input placeholder="Mobile (optional)" inputMode="numeric" maxLength={10} value={mobile} onChange={e => setMobile(e.target.value.replace(/\D/g, ''))} aria-label="Mobile number" />
+                      <input placeholder="Your name (optional)" autoComplete="name" maxLength={40} value={name} onChange={e => setName(e.target.value)} aria-label="Your name" />
+                      <input placeholder="Mobile (optional)" type="tel" autoComplete="tel-national" inputMode="numeric" maxLength={10} value={mobile} onChange={e => setMobile(e.target.value.replace(/\D/g, ''))} aria-label="Mobile number" />
                     </div>
                   ) : null}
 

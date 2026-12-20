@@ -188,7 +188,8 @@ export function ShoutoutWall() {
       </div>
       <div className="shout">
         <ol className="shout__list" ref={listRef} aria-live="polite">
-          {msgs.map(m => (
+          {/* Latest few only: a scroll box inside the page traps thumbs on phones. */}
+          {msgs.slice(-4).map(m => (
             <li key={m.id} className={`shout__msg${m.mine ? ' shout__msg--mine' : ''}`}>
               <span className="shout__name">{m.name}</span>
               <span className="shout__text">{m.text}</span>
