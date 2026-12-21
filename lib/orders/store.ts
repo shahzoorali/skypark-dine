@@ -1,5 +1,6 @@
 import { listDocs, readDoc, updateDoc } from '@/lib/docStore';
 import type { TableSession } from './types';
+import { notifyTables } from '@/lib/live';
 
 /**
  * Table sessions (DynamoDB on Amplify, ./data locally):
@@ -34,9 +35,29 @@ export async function sessionById(id: string): Promise<TableSession | undefined>
   return archived?.id === id ? archived : undefined;
 }
 
-/** Read-modify-write; safe across server copies. */
-export function withSessions<T>(fn: (sessions: TableSession[]) => T | Promise<T>): Promise<T> {
-  return updateDoc<TableSession[], T>(DOC, () => [], fn);
+const byTable = (sessions: TableSession[]) => {
+  const map = new Map<string, string>();
+  for (const s of sessions) map.set(s.table, (map.get(s.table) ?? '') + JSON.stringify(s));
+  return map;
+};
+
+/**
+ * Read-modify-write; safe across server copies. Every change to a table goes
+ * through here, so this is where phones at that table are told to re-read.
+ */
+export async function withSessions<T>(fn: (sessions: TableSession[]) => T | Promise<T>): Promise<T> {
+  let before = new Map<string, string>();
+  let after: TableSession[] = [];
+  const result = await updateDoc<TableSession[], T>(DOC, () => [], async sessions => {
+    before = byTable(sessions); // taken again if the write is retried
+    const out = await fn(sessions);
+    after = sessions;
+    return out;
+  });
+  const now = byTable(after);
+  const changed = [...new Set([...before.keys(), ...now.keys()])].filter(t => before.get(t) !== now.get(t));
+  if (changed.length) await notifyTables(changed);
+  return result;
 }
 
 export async function openSessionFor(table: string): Promise<TableSession | undefined> {

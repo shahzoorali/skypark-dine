@@ -90,17 +90,146 @@ let inflight: Promise<void> | null = null;
 function publish(next: SessionView) {
   view = next;
   viewListeners.forEach(l => l());
+  if (next.table && next.enabled && next.live) connect(next.table, next.live);
 }
 
-function refresh(table: string): Promise<void> {
-  if (inflight && viewTable === table) return inflight;
+/* ── Table code from the QR (?table=11&k=…), kept on this phone for the visit ── */
+
+const KEY_STORE = 'skypark.tablekey.';
+function tableCode(table: string): string | undefined {
+  try {
+    const params = new URLSearchParams(location.search);
+    const fromUrl = params.get('table') === table ? params.get('k') : null;
+    if (fromUrl && /^[a-f0-9]{6,20}$/.test(fromUrl)) {
+      localStorage.setItem(KEY_STORE + table, fromUrl);
+      return fromUrl;
+    }
+    return localStorage.getItem(KEY_STORE + table) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Every order call says which table and carries its QR code. */
+function withCode<T extends object>(table: string, body: T): T & { table: string; k?: string } {
+  return { ...body, table, k: tableCode(table) };
+}
+
+/* ── What changed since the last look (shown on the bar for a moment) ── */
+
+let notice = '';
+const noticeListeners = new Set<() => void>();
+let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+function setNotice(text: string) {
+  notice = text;
+  noticeListeners.forEach(l => l());
+  clearTimeout(noticeTimer);
+  if (text) noticeTimer = setTimeout(() => setNotice(''), 5000);
+}
+function useNotice(): string {
+  return useSyncExternalStore(l => { noticeListeners.add(l); return () => noticeListeners.delete(l); }, () => notice, () => '');
+}
+
+function describeChange(before: SessionView | null, after: SessionView): string {
+  // A different visit to the table (new openedAt) counts as starting from nothing.
+  const was = before && before.table === after.table && before.session?.openedAt === after.session?.openedAt ? before.session : undefined;
+  const now = after.session;
+  if (!now) return '';
+  if (now.status === 'paid' && was?.status !== 'paid') return 'Bill paid — thank you!';
+  if (now.status === 'billed' && was?.status !== 'billed') return 'Your bill is ready';
+  if (now.status === 'bill_requested' && was?.status !== 'bill_requested') return 'Bill requested — no more app orders';
+  const added = now.kots.length - (was?.kots.length ?? 0);
+  if (added > 0) {
+    const items = now.kots.slice(-added).flatMap(k => k.items).reduce((n, i) => n + i.quantity, 0);
+    return `New round added · ${items} item${items === 1 ? '' : 's'}`;
+  }
+  const accepted = now.kots.filter(k => k.status === 'accepted').length - (was?.kots.filter(k => k.status === 'accepted').length ?? 0);
+  if (accepted > 0) return 'Kitchen accepted your order';
+  return '';
+}
+
+function refresh(table: string, fromLive = false): Promise<void> {
+  // A live notice during a read still gets its own read (and its highlight).
+  if (inflight && viewTable === table) return fromLive ? inflight.then(() => refresh(table, true)) : inflight;
   viewTable = table;
-  inflight = fetch(`/api/orders?table=${encodeURIComponent(table)}`, { cache: 'no-store' })
+  const k = tableCode(table);
+  inflight = fetch(`/api/orders?table=${encodeURIComponent(table)}${k ? `&k=${k}` : ''}`, { cache: 'no-store' })
     .then(r => r.json())
-    .then((next: SessionView) => publish(next))
+    .then((next: SessionView) => {
+      const change = fromLive ? describeChange(view, next) : '';
+      if (change) setNotice(change);
+      publish(next);
+    })
     .catch(() => undefined)
     .finally(() => { inflight = null; });
   return inflight;
+}
+
+/* ── Live updates: one WebSocket to AppSync Events while the page is open ── */
+
+let socket: WebSocket | null = null;
+let socketChannel = '';
+let socketTable = '';
+let retry = 0;
+let retryTimer: ReturnType<typeof setTimeout> | undefined;
+
+const b64url = (text: string) => btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+function disconnect() {
+  clearTimeout(retryTimer);
+  const s = socket;
+  socket = null;
+  socketChannel = '';
+  if (s) { s.onclose = null; s.close(); }
+}
+
+function connect(table: string, live: NonNullable<SessionView['live']>) {
+  if (socket && socketChannel === live.channel) return;
+  disconnect();
+  socketChannel = live.channel;
+  socketTable = table;
+  const auth = { host: live.host, 'x-api-key': live.key };
+  const ws = new WebSocket(live.url, ['aws-appsync-event-ws', `header-${b64url(JSON.stringify(auth))}`]);
+  socket = ws;
+  let alive: ReturnType<typeof setTimeout> | undefined;
+  let timeoutMs = 300_000;
+  const watchdog = () => { clearTimeout(alive); alive = setTimeout(() => ws.close(), timeoutMs); };
+  ws.onopen = () => ws.send(JSON.stringify({ type: 'connection_init' }));
+  ws.onmessage = event => {
+    let msg: { type?: string; connectionTimeoutMs?: number };
+    try { msg = JSON.parse(String(event.data)); } catch { return; }
+    if (msg.type === 'connection_ack') {
+      timeoutMs = msg.connectionTimeoutMs ?? timeoutMs;
+      watchdog();
+      ws.send(JSON.stringify({ type: 'subscribe', id: `t${Date.now()}`, channel: live.channel, authorization: auth }));
+    } else if (msg.type === 'subscribe_success') {
+      retry = 0;
+      void refresh(table); // catch anything missed while connecting
+    } else if (msg.type === 'ka') {
+      watchdog();
+    } else if (msg.type === 'data') {
+      watchdog();
+      console.debug('[live] table changed');
+      void refresh(table, true);
+    }
+  };
+  ws.onclose = () => {
+    clearTimeout(alive);
+    if (socket !== ws) return;
+    socket = null;
+    socketChannel = '';
+    if (document.hidden) return; // reconnects when the page is looked at again
+    retry = Math.min(retry + 1, 6);
+    retryTimer = setTimeout(() => { if (view?.live && view.table === table) connect(table, view.live); }, 1000 * 2 ** retry);
+  };
+}
+
+// Back on screen: re-read once and make sure the line is open (phones drop sockets when asleep).
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !socketTable) return;
+    void refresh(socketTable).then(() => { if (view?.live && view.table === socketTable) connect(socketTable, view.live); });
+  });
 }
 
 export function useTableSession(table?: string): SessionView | null {
@@ -181,6 +310,9 @@ export function AddToCart({
 
 /* ── Bottom bar + order sheet ── */
 
+/** Splitting the bill between phones: off for now (the server still accepts part payments). */
+const SPLIT_BILLS = false;
+
 const KOT_LABEL: Record<string, string> = {
   sending: 'Sending…',
   sent: 'Waiting for the kitchen',
@@ -207,12 +339,15 @@ export function OrderBar({ table }: { table?: string }) {
   const kots = session?.session?.kots ?? [];
   const pending = kots.some(k => k.status === 'sent' || k.status === 'sending') || session?.session?.status === 'bill_requested';
 
-  // Keep statuses fresh while the sheet is open or the kitchen hasn't answered.
+  // Updates arrive live. Test mode only: its pretend kitchen answers when the
+  // table is read, so the phone waiting on it checks back.
+  const mock = session?.mode === 'mock';
   useEffect(() => {
-    if (!table || !(open || pending)) return;
-    const timer = setInterval(() => { if (!document.hidden) void refresh(table); }, 8000);
+    if (!table || !mock || !pending) return;
+    const timer = setInterval(() => { if (!document.hidden) void refresh(table); }, 6000);
     return () => clearInterval(timer);
-  }, [table, open, pending]);
+  }, [table, mock, pending]);
+  const flash = useNotice();
 
   useEffect(() => {
     if (open) dialogRef.current?.showModal();
@@ -243,11 +378,10 @@ export function OrderBar({ table }: { table?: string }) {
       const response = await fetch('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          table,
+        body: JSON.stringify(withCode(table!, {
           lines: lines.map(l => ({ id: l.id, quantity: l.quantity, notes: l.notes })),
           customer: { name, mobile },
-        }),
+        })),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? 'Could not send your order.');
@@ -269,7 +403,7 @@ export function OrderBar({ table }: { table?: string }) {
       const response = await fetch('/api/orders/bill', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ table }),
+        body: JSON.stringify(withCode(table!, {})),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? 'Could not ask for the bill.');
@@ -291,7 +425,7 @@ export function OrderBar({ table }: { table?: string }) {
       const response = await fetch('/api/payments/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ table, amount }),
+        body: JSON.stringify(withCode(table!, { amount })),
       });
       const start = await response.json();
       if (!response.ok) throw new Error(start.error ?? 'Could not start the payment.');
@@ -301,7 +435,7 @@ export function OrderBar({ table }: { table?: string }) {
         const done = await fetch('/api/payments/simulate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ table, amount }),
+          body: JSON.stringify(withCode(table!, { amount })),
         });
         const data = await done.json();
         if (!done.ok) throw new Error(data.error ?? 'Payment failed.');
@@ -329,7 +463,7 @@ export function OrderBar({ table }: { table?: string }) {
               const done = await fetch('/api/payments/confirm', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ table, ...result }),
+                body: JSON.stringify(withCode(table!, result)),
               });
               const data = await done.json();
               if (!done.ok) throw new Error(data.error ?? 'Could not confirm the payment.');
@@ -361,7 +495,7 @@ export function OrderBar({ table }: { table?: string }) {
     const response = await fetch('/api/orders/close', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ table }),
+      body: JSON.stringify(withCode(table!, {})),
     });
     if (response.ok) publish(await response.json());
   }
@@ -370,9 +504,14 @@ export function OrderBar({ table }: { table?: string }) {
 
   return (
     <>
-      <button type="button" className="orderbar" onClick={() => setOpen(true)}>
+      <button type="button" className={`orderbar${flash ? ' orderbar--flash' : ''}`} onClick={() => setOpen(true)}>
         <FoodIcon name="cloche" size={30} className="orderbar__icon" />
-        {count > 0 ? (
+        {flash ? (
+          <>
+            <span className="orderbar__label" role="status">{flash}</span>
+            <span className="orderbar__total">View</span>
+          </>
+        ) : count > 0 ? (
           <>
             <span className="orderbar__label">View order · {count} item{count > 1 ? 's' : ''}</span>
             <span className="orderbar__total">{rupees(total)}</span>
@@ -510,7 +649,7 @@ export function OrderBar({ table }: { table?: string }) {
                     const totalPaise = Math.round(s.bill.total * 100);
                     const paidPaise = (s.payments ?? []).filter(p => p.status === 'paid').reduce((n, p) => n + p.amount, 0);
                     const leftPaise = Math.max(0, totalPaise - paidPaise);
-                    const sharePaise = split > 1 ? Math.min(leftPaise, Math.ceil(totalPaise / split)) : leftPaise;
+                    const sharePaise = SPLIT_BILLS && split > 1 ? Math.min(leftPaise, Math.ceil(totalPaise / split)) : leftPaise;
                     const paidCount = (s.payments ?? []).filter(p => p.status === 'paid').length;
                     if (s.status === 'paid') {
                       return (
@@ -530,7 +669,7 @@ export function OrderBar({ table }: { table?: string }) {
                             Paid so far {rupees(paidPaise / 100)} ({paidCount} payment{paidCount > 1 ? 's' : ''}) · <strong>Left to pay {rupees(leftPaise / 100)}</strong>
                           </p>
                         ) : null}
-                        <div className="split" role="group" aria-label="Split the bill">
+                        {SPLIT_BILLS ? <div className="split" role="group" aria-label="Split the bill">
                           <span className="split__label">Split between</span>
                           <div className="qty qty--small">
                             <button type="button" onClick={() => setSplit(n => Math.max(1, n - 1))} aria-label="Fewer people">−</button>
@@ -538,12 +677,12 @@ export function OrderBar({ table }: { table?: string }) {
                             <button type="button" onClick={() => setSplit(n => Math.min(12, n + 1))} aria-label="More people">+</button>
                           </div>
                           <span className="split__label">{split === 1 ? 'person' : `people · ${rupees(Math.ceil(totalPaise / split) / 100)} each`}</span>
-                        </div>
+                        </div> : null}
                         <JoinBeforePayHint />
                         <button type="button" className="waiter__btn order__send" onClick={() => pay(sharePaise)} disabled={busy}>
                           {busy ? 'Opening payment…' : split > 1 && sharePaise < leftPaise ? `Pay my share · ${rupees(sharePaise / 100)}` : `Pay ${rupees(leftPaise / 100)}`}
                         </button>
-                        {split > 1 ? <p className="order__fine">Everyone opens this page on their own phone and pays their share. The table is settled once it adds up.</p> : null}
+                        {SPLIT_BILLS && split > 1 ? <p className="order__fine">Everyone opens this page on their own phone and pays their share. The table is settled once it adds up.</p> : null}
                         <p className="order__fine">UPI, cards and netbanking via Razorpay. Or pay at the counter.</p>
                       </>
                     );

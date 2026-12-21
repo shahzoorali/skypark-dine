@@ -48,3 +48,12 @@ Guest orders from the table; rounds go to the kitchen as KOTs; guest asks for th
 - "Get the bill & pay" asks in the sheet (no browser `confirm()`); test-mode payments go straight through on the Pay button.
 - Razorpay opens under a modal `<dialog>` (top layer), so the sheet closes while checkout is open and reopens after (`hideForCheckout` ref keeps the cart state).
 - "View full bill" shows our own itemised receipt (business details from `config/business.ts`, round-off worked out from the bill), with "Save or print" (print CSS prints only the receipt). PetPooja's plain PDF stays as a small "Till copy (PDF)" link.
+
+## Live sync and table QR codes (21 Dec 2026)
+- Everyone at a table sees the same rounds, bill and payment within about a second: see [[Live Table Sync over AppSync Events]]. Code: `lib/live.ts` (publish, channel per table), the hook in `withSessions` (`lib/orders/store.ts`), and the socket in `components/Ordering.tsx`. Carts stay per phone.
+- The bar flashes what changed when another phone acts: "New round added · N items", "Kitchen accepted your order", "Bill requested", "Your bill is ready", "Bill paid".
+- No background polling. Phones re-read once when they come back on screen, and after reconnecting.
+- Table QR codes: `?table=11&k=<code>`, the code an HMAC of the table name with `TABLE_KEY_SECRET` (`lib/tableKey.ts`). The phone keeps it in localStorage and sends `k` on every order call (not on payment confirm, which Razorpay's signature already guards). Links for every PetPooja table: **/owner/tables** (owners).
+- `TABLE_KEY_REQUIRED=0` for now: links without a code still order and listen on `/tables/<t>-open`. Set it to `1` on Amplify once the new QR codes are on every table; then codeless or wrong-code links can't order or see the table.
+- Split billing is off (`SPLIT_BILLS = false` in `components/Ordering.tsx`): one Pay button for what's left. The server still accepts part payments.
+- Env: `LIVE_EVENTS_HTTP`, `LIVE_EVENTS_REALTIME`, `LIVE_EVENTS_API_KEY`, `TABLE_KEY_SECRET`, `TABLE_KEY_REQUIRED` (set on the Amplify `main` branch).

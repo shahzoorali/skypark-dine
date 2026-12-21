@@ -7,6 +7,8 @@ import type { Bill, Kot, KotItem, OrderingMode, SessionView, TableSession } from
 
 export type { SessionView } from './types';
 import { creditPayment } from '@/lib/loyalty';
+import { liveConfigFor } from '@/lib/live';
+import { tableAllowed } from '@/lib/tableKey';
 
 /**
  * Ordering mode (lib/orderingMode.ts — switched on /owner/mode, else ORDERING_MODE):
@@ -47,9 +49,15 @@ function publicView(session?: TableSession): SessionView['session'] {
   return { ...rest, payments: rest.payments?.map(({ guestId: _g, ...p }) => (void _g, p)) };
 }
 
-export async function viewFor(table?: string): Promise<SessionView> {
+/** Throws unless the request carries this table's QR code (when codes are required). */
+export function checkTable(table: string, key: unknown): void {
+  if (!tableAllowed(table, key)) throw new OrderError('Please scan the QR code on your table to order.', 403);
+}
+
+export async function viewFor(table?: string, key?: unknown): Promise<SessionView> {
   await loadOrderingMode();
   if (orderingMode() === 'off' || !table) return { enabled: false, mode: orderingMode(), table };
+  if (!tableAllowed(table, key)) return { enabled: false, mode: orderingMode(), table, locked: true };
   let session = await openSessionFor(table);
   const mode = tableMode(session);
   const pay = razorpayConfigured(mode) ? 'razorpay' : mode === 'mock' ? 'simulate' : 'none';
@@ -61,7 +69,7 @@ export async function viewFor(table?: string): Promise<SessionView> {
     }
     session = await openSessionFor(table);
   }
-  return { enabled: true, mode, table, pay, session: publicView(session) };
+  return { enabled: true, mode, table, pay, session: publicView(session), live: liveConfigFor(table, key) };
 }
 
 export interface CartLine { id: string; quantity: number; notes?: string }

@@ -1,0 +1,54 @@
+import { keyMatches, tableKey, tableKeysRequired } from '@/lib/tableKey';
+
+/**
+ * Live table updates over AWS AppSync Events (ap-south-1). When a table
+ * changes, the server sends a one-line "changed" notice on the table's
+ * channel; every phone at the table re-reads it from /api/orders. The notice
+ * carries no order data, so a forged one only causes an extra read.
+ *
+ * Channels: /tables/<table>-<code> for phones that scanned the real QR, and
+ * /tables/<table>-open while old QR codes (no code) are still allowed.
+ */
+const http = () => process.env.LIVE_EVENTS_HTTP;
+const realtime = () => process.env.LIVE_EVENTS_REALTIME;
+const apiKey = () => process.env.LIVE_EVENTS_API_KEY;
+
+const segment = (table: string) => table.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 't';
+
+function channels(table: string): string[] {
+  const out: string[] = [];
+  const code = tableKey(table);
+  if (code) out.push(`/tables/${segment(table)}-${code}`);
+  if (!tableKeysRequired()) out.push(`/tables/${segment(table)}-open`);
+  return out;
+}
+
+export interface LiveConfig { url: string; host: string; key: string; channel: string }
+
+/** What a phone needs to listen to its table, or nothing (not set up, or wrong code). */
+export function liveConfigFor(table: string, given: unknown): LiveConfig | undefined {
+  const host = http(); const rt = realtime(); const key = apiKey();
+  if (!host || !rt || !key) return undefined;
+  const code = tableKey(table);
+  let channel: string | undefined;
+  if (code && keyMatches(table, given)) channel = `/tables/${segment(table)}-${code}`;
+  else if (!tableKeysRequired()) channel = `/tables/${segment(table)}-open`;
+  return channel ? { url: `wss://${rt}/event/realtime`, host, key, channel } : undefined;
+}
+
+/** Tells every phone at these tables to re-read. Best effort, never throws. */
+export async function notifyTables(tables: Iterable<string>): Promise<void> {
+  const host = http(); const key = apiKey();
+  if (!host || !key) return;
+  const sends = [...new Set(tables)].flatMap(table => channels(table)).map(channel =>
+    fetch(`https://${host}/event`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': key },
+      body: JSON.stringify({ channel, events: [JSON.stringify({ t: 'changed', at: Date.now() })] }),
+      signal: AbortSignal.timeout(2500),
+    }).then(r => { if (!r.ok) console.error('[live] publish', channel, r.status); }),
+  );
+  await Promise.allSettled(sends).then(results => {
+    for (const r of results) if (r.status === 'rejected') console.error('[live] publish failed', r.reason);
+  });
+}

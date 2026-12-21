@@ -28,3 +28,12 @@ The live app uses the Amplify compute role `skypark-dine-compute`, with inline p
 - `bedrock-kimi`: InvokeModel(+WithResponseStream) on Moonshot models and the `in.moonshotai.*` profiles.
 - `sms`: sns:Publish, sns:GetSMSSandboxAccountStatus.
 Local dev uses your own AWS profile, which hides missing role permissions — check `/owner/health` after deploying anything that touches AWS.
+
+## Live table sync and table QR codes (added 21 Dec 2026)
+| Var | What |
+|---|---|
+| `LIVE_EVENTS_HTTP` / `LIVE_EVENTS_REALTIME` | AppSync Events domains (ap-south-1, API `skypark-dine-live`) |
+| `LIVE_EVENTS_API_KEY` | AppSync API key, **expires 2027-12-20**; renew before then. Sent to phones (it can only listen or nudge a table to re-read) |
+| `TABLE_KEY_SECRET` | Makes each table's QR code (`k=`). Changing it breaks every printed QR |
+| `TABLE_KEY_REQUIRED` | `1` = links without the right code can't order or see a table |
+See [[Live Table Sync over AppSync Events]].

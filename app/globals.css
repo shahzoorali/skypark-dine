@@ -1967,3 +1967,8 @@ a.card:active { transform: scale(0.985); }
 .skel__hero { aspect-ratio: 4 / 3; border-radius: 0; }
 @keyframes skel { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) { .skel__line, .skel__pill, .skel__thumb, .skel__hero, .crumbs__spin { animation-duration: 3s; } .navprogress--loading { transition-duration: .3s; } }
+
+/* Live change on the table (another phone ordered, bill requested…) */
+.orderbar--flash { animation: orderbar-flash 1.2s ease-out 2; box-shadow: 0 0 0 3px rgba(212,168,71,.7), 0 10px 30px rgba(0,0,0,.35); }
+@keyframes orderbar-flash { 0% { transform: translateY(0); } 15% { transform: translateY(-4px); } 30% { transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .orderbar--flash { animation: none; } }

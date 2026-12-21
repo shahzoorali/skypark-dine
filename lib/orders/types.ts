@@ -77,6 +77,10 @@ export interface SessionView {
   session?: Omit<TableSession, 'id' | 'petpoojaParentId'>;
   /** How the bill can be paid in the app: 'razorpay', 'simulate' (test mode, no keys) or 'none'. */
   pay?: 'razorpay' | 'simulate' | 'none';
+  /** Where this phone listens for live changes to the table (AppSync Events). */
+  live?: { url: string; host: string; key: string; channel: string };
+  /** The link has no valid table code and codes are required: scan the QR. */
+  locked?: boolean;
 }
 
 export type OrderingMode = 'off' | 'mock' | 'live';

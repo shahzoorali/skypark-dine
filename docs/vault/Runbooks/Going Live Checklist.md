@@ -15,3 +15,5 @@ What stands between the POC and real guests (as of Dec 2026):
 - [ ] Daily payments report, monitoring/alerts (incl. `wa.skyparkcafe.in/health`).
 - [ ] Production run of [[Guest Storage Migration]].
 - [ ] PWA ([[PWA Plan]]).
+- [ ] Print new table QR codes from **/owner/tables** (each link has its `k=` code), put them on every table, then set `TABLE_KEY_REQUIRED=1` on Amplify and redeploy.
+- [ ] Renew the AppSync Events API key before 2027-12-20 (see [[Live Table Sync over AppSync Events]]).

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { liveConfigFor } from '@/lib/live';
 import { OrderError, cleanTable, confirmPayment } from '@/lib/orders';
 
 export const dynamic = 'force-dynamic';
@@ -8,7 +9,7 @@ export async function POST(request: Request) {
   const table = cleanTable(body?.table);
   if (!table) return NextResponse.json({ error: 'Unknown table.' }, { status: 400 });
   try {
-    return NextResponse.json(await confirmPayment({ table, orderId: String(body?.razorpay_order_id ?? ''), paymentId: String(body?.razorpay_payment_id ?? ''), signature: String(body?.razorpay_signature ?? '') }));
+    return NextResponse.json({ live: liveConfigFor(table, body?.k), ...await confirmPayment({ table, orderId: String(body?.razorpay_order_id ?? ''), paymentId: String(body?.razorpay_payment_id ?? ''), signature: String(body?.razorpay_signature ?? '') }) });
   } catch (error) {
     if (error instanceof OrderError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error('[payments]', error);

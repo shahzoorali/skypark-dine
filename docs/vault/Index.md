@@ -23,7 +23,7 @@ Start with [[Architecture]].
 ## Decisions
 - [[Amplify over Vercel]] · [[DynamoDB Document Store]] · [[One Record per Guest]]
 - [[Google Sign-in Without a Library]] · [[Loyalty Needs Sign-in and Profile]]
-- [[Baileys for WhatsApp Check]] · [[Ordering Stays in Mock Mode]] · [[Menu Changes Are Reviewed, Not Published]] · [[Finished Tables Move to Their Own Records]] · [[Tables Keep the Mode They Opened In]]
+- [[Baileys for WhatsApp Check]] · [[Ordering Stays in Mock Mode]] · [[Menu Changes Are Reviewed, Not Published]] · [[Finished Tables Move to Their Own Records]] · [[Tables Keep the Mode They Opened In]] · [[Live Table Sync over AppSync Events]]
 
 ## Sessions
 - [[2026-12-19-admin-payments-waiter]] — latest handoff

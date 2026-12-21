@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { OrderError, cleanTable, placeOrder, viewFor } from '@/lib/orders';
+import { OrderError, checkTable, cleanTable, placeOrder, viewFor } from '@/lib/orders';
+import { liveConfigFor } from '@/lib/live';
 import { CONSENT_COOKIE, GUEST_COOKIE, guestStore, recordOrder } from '@/lib/guests';
 import { slugify } from '@/lib/photos';
 import type { KotItem } from '@/lib/orders/types';
@@ -17,8 +18,9 @@ function throttled(ip: string): boolean {
 }
 
 export async function GET(request: Request) {
-  const table = cleanTable(new URL(request.url).searchParams.get('table'));
-  return NextResponse.json(await viewFor(table), { headers: { 'Cache-Control': 'no-store' } });
+  const params = new URL(request.url).searchParams;
+  const table = cleanTable(params.get('table'));
+  return NextResponse.json(await viewFor(table, params.get('k')), { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function POST(request: Request) {
@@ -30,6 +32,7 @@ export async function POST(request: Request) {
   if (!table) return NextResponse.json({ error: 'Scan the QR code on your table to order.' }, { status: 400 });
 
   try {
+    checkTable(table, body?.k);
     const view = await placeOrder({
       table,
       lines: body?.lines as never,
@@ -37,7 +40,7 @@ export async function POST(request: Request) {
     });
     const latest = view.session?.kots.filter(k => k.source === 'app').at(-1);
     if (latest) await rememberOrder(table, latest.items).catch(e => console.error('[orders] guest history', e));
-    return NextResponse.json(view);
+    return NextResponse.json({ ...view, live: liveConfigFor(table, body?.k) });
   } catch (error) {
     if (error instanceof OrderError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error('[orders] place failed', error);
