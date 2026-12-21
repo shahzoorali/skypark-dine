@@ -37,7 +37,16 @@ interface CacheEntry {
   menu: Menu;
 }
 
-let cache: CacheEntry | null = null;
+// One entry per table (a single shared slot made guests on different tables
+// evict each other and refetch from PetPooja on nearly every page).
+const cache = new Map<string, CacheEntry>();
+const inflight = new Map<string, Promise<Menu>>();
+const MAX_ENTRIES = 80;
+function remember(entry: CacheEntry) {
+  cache.delete(entry.key);
+  cache.set(entry.key, entry);
+  if (cache.size > MAX_ENTRIES) cache.delete(cache.keys().next().value!);
+}
 
 // One PetPooja call a minute at most, shared by every guest: short enough
 // that an item the owner switches off shows as sold out within ~2 minutes
@@ -50,9 +59,17 @@ export async function getMenu(
   const key = `${menuWindowKey()}:${options.tableNo ?? 'default'}`;
   const now = Date.now();
 
-  if (!options.force && cache && cache.key === key && cache.expiresAt > now) {
-    return cache.menu;
-  }
+  const hit = cache.get(key);
+  if (!options.force && hit && hit.expiresAt > now) return hit.menu;
+  // Many guests opening pages at once share one PetPooja call.
+  const pending = !options.force && inflight.get(key);
+  if (pending) return pending;
+  const run = loadMenu(options, key, now).finally(() => inflight.delete(key));
+  if (!options.force) inflight.set(key, run);
+  return run;
+}
+
+async function loadMenu(options: { tableNo?: string; force?: boolean }, key: string, now: number): Promise<Menu> {
 
   const source = activeSource();
   // A table number PetPooja does not know (a mistyped or old QR) must not
@@ -75,11 +92,11 @@ export async function getMenu(
     if (!backup) throw error;
     console.error('[menu] PetPooja failed; serving the saved copy from', backup.fetchedAt, error);
     const menu = { ...backup, fromBackup: true };
-    cache = { key, expiresAt: now + 30_000, menu };
+    remember({ key, expiresAt: now + 30_000, menu });
     return menu;
   }
 
-  cache = { key, expiresAt: now + TTL_MS, menu };
+  remember({ key, expiresAt: now + TTL_MS, menu });
   await saveLastGood(menu);
   return menu;
 }

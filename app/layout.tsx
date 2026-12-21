@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { GuestProvider } from '@/components/Guest';
 import { RadioBar } from '@/components/Radio';
+import { NavProgress } from '@/components/NavProgress';
+import { Suspense } from 'react';
 
 export const metadata: Metadata = {
   title: 'SKYPARK CAFE — Menu',
@@ -19,6 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
+        <Suspense fallback={null}><NavProgress /></Suspense>
         <RadioBar />
         <GuestProvider>{children}</GuestProvider>
       </body>

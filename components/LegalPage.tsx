@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Breadcrumbs } from '@/components/Breadcrumbs';
 import type { ReactNode } from 'react';
 
 /** Shared frame for /privacy-style pages: back link, title, date, links to the others. */
@@ -6,11 +7,7 @@ export function LegalPage({ crumb, title, updated, children }: { crumb: string; 
   return (
     <main className="app dish">
       <header className="dish__bar">
-        <Link href="/" className="dish__back" aria-label="Back to home">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5 8 12l7 7" /></svg>
-          Home
-        </Link>
-        <span className="dish__crumb">{crumb}</span>
+        <Breadcrumbs trail={[{ label: 'Home', href: '/' }, { label: crumb }]} />
       </header>
       <article className="legal">
         <h1>{title}</h1>

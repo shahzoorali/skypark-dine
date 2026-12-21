@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { getMenu } from '@/lib/petpooja';
 import { MenuHeader } from '@/components/MenuHeader';
 import { MenuSections } from '@/components/MenuSections';
@@ -23,12 +23,9 @@ export default async function FullMenuPage({
     <main className="app">
       <MenuHeader tableNo={table} />
       <div className="subbar">
-        <Link href={withQuery('/', { table, ar })} className="dish__back">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5 8 12l7 7" /></svg>
-          Home
-        </Link>
-        <h1 className="subbar__title">Full menu</h1>
+        <Breadcrumbs trail={[{ label: 'Home', href: withQuery('/', { table, ar }) }, { label: 'Full menu' }]} />
       </div>
+      <h1 className="sr-only">Full menu</h1>
       <MenuSections
         categories={menu.categories}
         source={menu.source}

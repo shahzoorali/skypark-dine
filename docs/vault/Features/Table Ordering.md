@@ -37,7 +37,7 @@ Guest orders from the table; rounds go to the kitchen as KOTs; guest asks for th
 - Item `id` must be the menu fetch's item id.
 - The callback URL gets order acceptance and every KOT action done on the POS afterwards.
 - Callbacks: PetPooja's `petpooja_parent_order_id` can repeat across visits to one table, so it only matches a table still open (newest first); our own `parent_order_id` matches first. Before this, a 21 Dec bill for Table 11 landed on an earlier, finished Table 11 visit.
-- Paid in the app still shows as **Cash** at the till: `bill_settlement` takes no payment type, so the POS uses its default mode. Needs PetPooja to set the "Sky Park DineIn API" platform's settlement mode to Online.
+- Paid in the app still shows as **Cash** at the till: `bill_settlement` takes no payment type, so the POS uses its default mode. PetPooja confirmed (21 Dec 2026) that bill_settlement always records CASH; other payment modes are on their roadmap with no date. Until then, reconcile app payments against Razorpay, not the till's payment split.
 
 ## Where to look when an order goes wrong
 - Order, KOT and bill state with PetPooja's reasons: DynamoDB `skypark-dine-docs` (ap-south-1), item `orders.json` (open tables) and `order/<id>` (finished).

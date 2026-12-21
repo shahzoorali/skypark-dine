@@ -1922,3 +1922,48 @@ a.card:active { transform: scale(0.985); }
   .receipt__meta, .receipt__sum, .receipt__total { border-color: #999 !important; }
   .receipt__actions { display: none; }
 }
+
+/* ── Breadcrumbs: back arrow + trail, current page highlighted ── */
+.crumbs { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; min-height: 52px; }
+.crumbs__back { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--fg-on-inverse); background: rgba(245,240,232,.08); text-decoration: none; transition: background .15s, transform .1s; }
+.crumbs__back:hover { background: rgba(243,112,33,.22); }
+.crumbs__back:active { transform: scale(.92); }
+.crumbs__back .crumbs__inner { display: grid; place-items: center; }
+.crumbs__back .crumbs__inner[data-pending] svg { opacity: 0; }
+.crumbs__back .crumbs__spin { position: absolute; }
+.crumbs__list { display: flex; align-items: center; min-width: 0; margin: 0; padding: 0; list-style: none; overflow: hidden; }
+.crumbs__item { display: flex; align-items: center; flex: none; font-family: var(--font-display); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.crumbs__item + .crumbs__item::before { content: '›'; margin: 0 4px; color: var(--fg-on-inverse-2); font-size: 15px; }
+.crumbs__item--here { flex: 0 1 auto; min-width: 0; }
+.crumbs__link { display: inline-flex; padding: 6px 8px; border-radius: 999px; color: var(--fg-on-inverse-2); text-decoration: none; transition: color .15s, background .15s; }
+.crumbs__link:hover, .crumbs__link:focus-visible { color: var(--fg-on-inverse); background: rgba(245,240,232,.08); }
+.crumbs__link:active { background: rgba(243,112,33,.22); }
+.crumbs__inner { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+.crumbs__link .crumbs__inner[data-pending] { color: var(--skypark-orange); }
+.crumbs__here { display: block; overflow: hidden; text-overflow: ellipsis; padding: 6px 12px; border-radius: 999px; background: rgba(243,112,33,.16); color: var(--skypark-orange); font-weight: 700; box-shadow: inset 0 0 0 1px rgba(243,112,33,.35); }
+.crumbs__spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(243,112,33,.3); border-top-color: var(--skypark-orange); animation: crumbs-spin .7s linear infinite; }
+.crumbs__back .crumbs__spin { width: 18px; height: 18px; }
+@keyframes crumbs-spin { to { transform: rotate(360deg); } }
+.dish__bar .crumbs { min-height: 44px; }
+
+/* ── Top progress bar for page changes ── */
+.navprogress { position: fixed; top: 0; left: 0; z-index: 10000; height: 3px; width: 0; background: linear-gradient(90deg, var(--skypark-gold), var(--skypark-orange)); box-shadow: 0 0 8px rgba(243,112,33,.7); opacity: 0; pointer-events: none; }
+.navprogress--loading { opacity: 1; width: 85%; transition: width 8s cubic-bezier(.1,.7,.2,1), opacity .1s; }
+.navprogress--done { opacity: 0; width: 100%; transition: width .2s ease-out, opacity .3s .15s; }
+
+/* ── Loading screens ── */
+.skel__bar { display: flex; align-items: center; min-height: 52px; padding: 0 var(--space-3); border-bottom: 1px solid var(--border-on-inverse); }
+.skel__pad { padding: var(--space-3); display: grid; gap: 12px; }
+.skel__line, .skel__pill, .skel__thumb, .skel__hero { display: block; border-radius: 8px; background: linear-gradient(90deg, rgba(245,240,232,.06) 0%, rgba(245,240,232,.13) 50%, rgba(245,240,232,.06) 100%); background-size: 200% 100%; animation: skel 1.2s ease-in-out infinite; }
+.skel__line { height: 12px; width: 70%; }
+.skel__line--crumb { width: 160px; height: 22px; border-radius: 999px; }
+.skel__line--title { height: 16px; width: 55%; }
+.skel__line--short { width: 35%; }
+.skel__pills { display: flex; gap: 8px; overflow: hidden; }
+.skel__pill { flex: none; width: 84px; height: 34px; border-radius: 999px; }
+.skel__row { display: flex; gap: 12px; align-items: center; }
+.skel__thumb { flex: none; width: 72px; height: 72px; border-radius: 12px; }
+.skel__rowtext { flex: 1; display: grid; gap: 8px; }
+.skel__hero { aspect-ratio: 4 / 3; border-radius: 0; }
+@keyframes skel { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .skel__line, .skel__pill, .skel__thumb, .skel__hero, .crumbs__spin { animation-duration: 3s; } .navprogress--loading { transition-duration: .3s; } }

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { findDish, relatedDishes } from '@/lib/dish';
@@ -70,13 +71,7 @@ export default async function DishPage({ params, searchParams }: Props) {
   return (
     <main className="app dish">
       <header className="dish__bar">
-        <Link href={menuHref} className="dish__back" aria-label="Back to the menu">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M15 5 8 12l7 7" />
-          </svg>
-          Menu
-        </Link>
-        <span className="dish__crumb">{category.name}</span>
+        <Breadcrumbs trail={[{ label: 'Home', href: withTable('/', table) }, { label: category.name, href: menuHref }, { label: item.name }]} />
       </header>
 
       <DishGallery media={media} dishName={item.name} section={category.name} />

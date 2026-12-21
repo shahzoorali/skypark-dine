@@ -30,3 +30,11 @@ menu · stock · orders (+ bill, close) · payments (start, confirm, simulate, w
 - Touch areas at least 44px: Add/qty buttons and the radio button grow their hit area with an invisible `::after`; footer links and "via ravist" are padded.
 - No scroll boxes inside the page (Shoutouts shows the latest 4). Branded `app/not-found.tsx`.
 - Open from the audit (need the owner's call): pinned bars take ~38% of the menu screen; no food above the fold on home; placeholder/demo sections visible; other venues' events in "What's on"; repeated tile photos; page behind sheets not scroll-locked (check on a real iPhone).
+
+## Navigation speed and feedback (21 Dec 2026)
+- `loading.tsx` on `/`, `/menu`, `/menu/[category]`, `/dish/[slug]` (dish layout), `/merch/[slug]`, `/loyalty`, `/profile`: a shimmer skeleton (`components/PageSkeleton.tsx`). Dynamic routes need it so Next prefetches the skeleton and switches pages straight away. The root one also covers `/owner/*`.
+- `components/NavProgress.tsx` (root layout): thin orange top bar from a tap on any in-app link or Back/Forward until the target page is showing. Listens in the capture phase because `<Link>` cancels the click.
+- `next.config.ts` `experimental.staleTimes` `{ dynamic: 30, static: 300 }`: pages seen in the last 30 s (Back, the next section tap) show from the client cache. Stock and orders keep their own polls.
+- Menu cache (`lib/petpooja/index.ts`): one entry per table (was a single slot that tables kept evicting) and one shared PetPooja call while a fetch is running.
+- `components/Breadcrumbs.tsx` + `CrumbLink.tsx`: back arrow to the nearest page above, trail with the current page as an orange pill, and a spinner on whichever crumb is loading (`useLinkStatus`). Used on menu, sections, dishes, merch, loyalty and legal pages.
+- Testing gotcha: links clicked by a script (`el.click()` from browser tools) can do a full reload; real taps don't. Measure with real clicks on `next build && next start`.
