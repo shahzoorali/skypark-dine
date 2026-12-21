@@ -233,8 +233,14 @@ export async function applyCallback(event: string, body: Body): Promise<{ order_
   const orderId = str(body.petpooja_order_id || body.order_id);
 
   return withSessions(sessions => {
-    const session = sessions.find(s => s.id === parentId || (s.petpoojaParentId && s.petpoojaParentId === str(body.petpooja_parent_order_id)))
-      ?? sessions.find(s => s.kots.some(k => k.petpoojaOrderId === orderId) && s.status !== 'closed');
+    // Exact id first. PetPooja's own parent id can carry over between visits to
+    // one table (21 Dec: a 12:44 bill landed on a table finished at 10:53), so
+    // that match only counts for a table still open, newest first.
+    const ppParent = str(body.petpooja_parent_order_id);
+    const latestOpen = [...sessions].reverse().filter(s => s.status !== 'closed' && s.status !== 'paid');
+    const session = (parentId ? sessions.find(s => s.id === parentId) : undefined)
+      ?? (ppParent ? latestOpen.find(s => s.petpoojaParentId === ppParent) : undefined)
+      ?? latestOpen.find(s => s.kots.some(k => k.petpoojaOrderId === orderId));
     const kot = session?.kots.find(k => k.petpoojaOrderId === orderId);
 
     switch (event) {

@@ -36,3 +36,10 @@ Guest orders from the table; rounds go to the kitchen as KOTs; guest asks for th
 - `table_no` must be a table name from the menu fetch's `tables` list (blank `tableNo` returns areas and tables). Live names: `1`–`19`, `Jango`, `Inside 1`–`Inside 4`, `R1`–`R11`…
 - Item `id` must be the menu fetch's item id.
 - The callback URL gets order acceptance and every KOT action done on the POS afterwards.
+- Callbacks: PetPooja's `petpooja_parent_order_id` can repeat across visits to one table, so it only matches a table still open (newest first); our own `parent_order_id` matches first. Before this, a 21 Dec bill for Table 11 landed on an earlier, finished Table 11 visit.
+- Paid in the app still shows as **Cash** at the till: `bill_settlement` takes no payment type, so the POS uses its default mode. Needs PetPooja to set the "Sky Park DineIn API" platform's settlement mode to Online.
+
+## Where to look when an order goes wrong
+- Order, KOT and bill state with PetPooja's reasons: DynamoDB `skypark-dine-docs` (ap-south-1), item `orders.json` (open tables) and `order/<id>` (finished).
+- Server logs: CloudWatch `/aws/amplify/dwzhgpn5a6cs0` (Amplify app for app.skyparkcafe.in). PetPooja errors are mostly stored on the KOT, not printed.
+- `/owner/log` lists admin actions only.
