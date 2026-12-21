@@ -39,3 +39,5 @@ database write+read (`health-ping`), Kimi K3 and K2.5 tiny prompts, PetPooja men
 - Forget (owner only, type FORGET): `guestStore.remove` → profile, Google link and chats.
 
 - **Ordering mode** page (/owner/mode, owner switches, manager views): see [[Table Ordering]].
+
+- AppSync key gauge under the health strip (`components/OwnerKeyGauge.tsx`): days left on `LIVE_EVENTS_API_KEY`, green, amber under 60 days, red under 30 with renew steps. Date from `LIVE_EVENTS_KEY_EXPIRES` or the default in `lib/live.ts`.

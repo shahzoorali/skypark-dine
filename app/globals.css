@@ -1972,3 +1972,12 @@ a.card:active { transform: scale(0.985); }
 .orderbar--flash { animation: orderbar-flash 1.2s ease-out 2; box-shadow: 0 0 0 3px rgba(212,168,71,.7), 0 10px 30px rgba(0,0,0,.35); }
 @keyframes orderbar-flash { 0% { transform: translateY(0); } 15% { transform: translateY(-4px); } 30% { transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .orderbar--flash { animation: none; } }
+
+/* ── Owner: AppSync key expiry gauge ── */
+.keygauge__track { height: 12px; border-radius: 999px; background: rgba(255,255,255,.1); overflow: hidden; margin: 6px 0; }
+.keygauge__fill { display: block; height: 100%; border-radius: inherit; background: #3fb950; }
+.keygauge--warn .keygauge__fill { background: #e3a008; }
+.keygauge--bad .keygauge__fill { background: #f85149; }
+.keygauge__days { margin: 0; font-weight: 700; }
+.keygauge--warn .keygauge__days { color: #e3a008; }
+.keygauge--bad .keygauge__days { color: #f85149; }

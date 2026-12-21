@@ -52,3 +52,10 @@ export async function notifyTables(tables: Iterable<string>): Promise<void> {
     for (const r of results) if (r.status === 'rejected') console.error('[live] publish failed', r.reason);
   });
 }
+
+/** AppSync API keys last at most a year. Update this (or LIVE_EVENTS_KEY_EXPIRES, YYYY-MM-DD) when the key is renewed. */
+export function liveKeyExpiry() {
+  const date = process.env.LIVE_EVENTS_KEY_EXPIRES || '2027-12-20';
+  const daysLeft = Math.ceil((Date.parse(`${date}T00:00:00+05:30`) - Date.now()) / 86400000);
+  return { date, daysLeft };
+}
