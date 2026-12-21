@@ -1992,3 +1992,5 @@ a.card:active { transform: scale(0.985); }
 .logs__line time { color: #8b949e; }
 .logs__line--bad { color: #ff7b72; }
 .logs__line--debug { color: #79c0ff; }
+.bill__staff ul { list-style: none; margin: 4px 0 10px; padding: 0; }
+.bill__staff li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 14px; }

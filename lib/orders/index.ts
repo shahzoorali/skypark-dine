@@ -291,6 +291,7 @@ export async function applyCallback(event: string, body: Body): Promise<{ order_
             total: num(body.bill_total),
             charges: (Array.isArray(body.charges) ? (body.charges as Body[]) : []).map(c => ({ type: str(c.type), amount: num(c.amount) })),
             taxes: (Array.isArray(body.taxes) ? (body.taxes as Body[]) : []).map(t => ({ type: str(t.type), percent: num(t.percent), amount: num(t.amount) })),
+            items: itemsFrom(body),
             receivedAt: new Date().toISOString(),
           };
         }

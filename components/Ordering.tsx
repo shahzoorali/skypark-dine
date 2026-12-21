@@ -643,8 +643,25 @@ export function OrderBar({ table }: { table?: string }) {
                     {s.bill.taxes.map(t => <div key={t.type}><dt>{t.type}{t.percent ? ` ${t.percent}%` : ''}</dt><dd>{rupees(t.amount)}</dd></div>)}
                     <div className="bill__total"><dt>Total</dt><dd>{rupees(s.bill.total)}</dd></div>
                   </dl>
+                  {(() => {
+                    // Items on the till's bill that no app round has: added by staff on the POS or waiter app.
+                    const left = new Map<string, number>();
+                    for (const i of live.flatMap(k => k.items)) left.set(i.id, (left.get(i.id) ?? 0) + i.quantity);
+                    const extra = (s.bill.items ?? []).flatMap(i => {
+                      const have = left.get(i.id) ?? 0;
+                      left.set(i.id, Math.max(0, have - i.quantity));
+                      const q = i.quantity - Math.min(have, i.quantity);
+                      return q > 0 ? [{ ...i, quantity: q }] : [];
+                    });
+                    return extra.length ? (
+                      <div className="bill__staff">
+                        <p className="order__fine">Also on your bill, added by staff:</p>
+                        <ul>{extra.map(i => <li key={`${i.id}|${i.price}`}><span>{i.quantity} × {i.name}</span><span>{rupees(i.price * i.quantity)}</span></li>)}</ul>
+                      </div>
+                    ) : null;
+                  })()}
                   <button type="button" className="order__billbtn" onClick={() => setShowBill(v => !v)} aria-expanded={showBill}>{showBill ? 'Hide full bill' : 'View full bill'}</button>
-                  {showBill ? <Receipt table={table} bill={s.bill} items={live.flatMap(k => k.items)} /> : null}
+                  {showBill ? <Receipt table={table} bill={s.bill} items={s.bill.items?.length ? s.bill.items : live.flatMap(k => k.items)} /> : null}
                   {(() => {
                     const totalPaise = Math.round(s.bill.total * 100);
                     const paidPaise = (s.payments ?? []).filter(p => p.status === 'paid').reduce((n, p) => n + p.amount, 0);

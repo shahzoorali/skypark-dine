@@ -60,3 +60,7 @@ Guest orders from the table; rounds go to the kitchen as KOTs; guest asks for th
 
 ## Till-only tables (tested 22 Dec 2026)
 - An item added on the POS to Table 15, with no app order on that table, did **not** reach the app: no callback arrived and `/api/orders?table=15` showed nothing. PetPooja seems to call back only for tables whose first order came from the app (Table 10 on 21 Dec got staff-added KOTs after an app order). Ask PetPooja whether callbacks can cover till-opened tables, or whether there is an API to read a table's running order. Callbacks are now logged; see [[Server Logs]].
+
+## Live sync was never on in production (found 22 Dec 2026)
+- `amplify.yml` copies only whitelisted env names into `.env.production`; `LIVE_EVENTS_` and `TABLE_KEY_` were missing, so the server had no AppSync settings or table-code secret. Phones got no `live` config and never heard about changes (a Table 15 bill reached the server but not the phone). Fixed by adding both prefixes. **Any new env var must be added to that grep too.**
+- Bills now keep PetPooja's item list (`bill.items`). The bill card lists items on the bill that no app round has as "Also on your bill, added by staff", and the receipt uses the till's items. PetPooja's bill callback includes till-added items even when no KOT callback came for them.

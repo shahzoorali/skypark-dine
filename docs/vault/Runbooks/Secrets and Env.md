@@ -37,4 +37,4 @@ Local dev uses your own AWS profile, which hides missing role permissions — ch
 | `TABLE_KEY_SECRET` | Makes each table's QR code (`k=`). Changing it breaks every printed QR |
 | `TABLE_KEY_REQUIRED` | `1` = links without the right code can't order or see a table |
 | `LIVE_EVENTS_KEY_EXPIRES` | Optional `YYYY-MM-DD`; drives the key-expiry gauge on /owner (default 2027-12-20 in `lib/live.ts`). Set it when the key is renewed |
-See [[Live Table Sync over AppSync Events]].
+See [[Live Table Sync over AppSync Events]]. These reach the server only because `amplify.yml`'s env grep lists `LIVE_EVENTS_` and `TABLE_KEY_` (added 22 Dec 2026).

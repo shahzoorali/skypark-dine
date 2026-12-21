@@ -54,6 +54,8 @@ export interface Bill {
   total: number;
   charges: { type: string; amount: number }[];
   taxes: { type: string; percent?: number; amount: number }[];
+  /** Every item on the till's bill, including ones staff added on the POS or waiter app. */
+  items?: KotItem[];
   receivedAt: string;
 }
 
