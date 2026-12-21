@@ -5,6 +5,7 @@ import type { SessionView } from '@/lib/orders/types';
 import { FoodIcon } from '@/components/FoodIcons';
 import { RateDishes } from '@/components/Guest';
 import { JoinBeforePayHint } from '@/components/Loyalty';
+import { business, fullAddress } from '@/config/business';
 
 /* ── Cart: one per table, kept in localStorage so a reload keeps it ── */
 
@@ -198,7 +199,10 @@ export function OrderBar({ table }: { table?: string }) {
   const [name, setName] = useState('');
   const [mobile, setMobile] = useState('');
   const [split, setSplit] = useState(1);
+  const [confirming, setConfirming] = useState(false);
+  const [showBill, setShowBill] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const hideForCheckout = useRef(false);
 
   const kots = session?.session?.kots ?? [];
   const pending = kots.some(k => k.status === 'sent' || k.status === 'sending') || session?.session?.status === 'bill_requested';
@@ -215,7 +219,10 @@ export function OrderBar({ table }: { table?: string }) {
   }, [open]);
 
   const close = useCallback(() => {
+    if (hideForCheckout.current) return;
     dialogRef.current?.close();
+    setConfirming(false);
+    setShowBill(false);
     setOpen(false);
     setError('');
   }, []);
@@ -254,7 +261,7 @@ export function OrderBar({ table }: { table?: string }) {
   }
 
   async function askBill() {
-    if (!confirm('Get the bill and pay? You won’t be able to add more from the app after this.')) return;
+    setConfirming(false);
     let payNow = false;
     setBusy(true);
     setError('');
@@ -268,7 +275,7 @@ export function OrderBar({ table }: { table?: string }) {
       if (!response.ok) throw new Error(data.error ?? 'Could not ask for the bill.');
       publish(data as SessionView);
       // The bill is ready straight away (test mode, or a fast till): go to payment.
-      payNow = (data as SessionView).session?.status === 'billed' && (data as SessionView).pay !== 'none';
+      payNow = (data as SessionView).session?.status === 'billed' && (data as SessionView).pay === 'razorpay';
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -290,7 +297,7 @@ export function OrderBar({ table }: { table?: string }) {
       if (!response.ok) throw new Error(start.error ?? 'Could not start the payment.');
 
       if (start.kind === 'simulate') {
-        if (!confirm(`Test mode: pretend to pay ${rupees(start.amount / 100)}?`)) return;
+        // Test mode: the Pay button was the confirmation.
         const done = await fetch('/api/payments/simulate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -303,6 +310,10 @@ export function OrderBar({ table }: { table?: string }) {
       }
 
       await loadCheckout();
+      // Razorpay opens its own window; a modal <dialog> sits in the top layer
+      // above it, so step the sheet aside while paying and bring it back after.
+      hideForCheckout.current = true;
+      dialogRef.current?.close();
       await new Promise<void>((resolve, reject) => {
         const checkout = new window.Razorpay!({
           key: start.keyId,
@@ -339,6 +350,10 @@ export function OrderBar({ table }: { table?: string }) {
       setError((e as Error).message);
     } finally {
       setBusy(false);
+      if (hideForCheckout.current) {
+        hideForCheckout.current = false;
+        dialogRef.current?.showModal();
+      }
     }
   }
 
@@ -462,7 +477,16 @@ export function OrderBar({ table }: { table?: string }) {
                   {s?.status === 'open' && live.length ? (
                     <div className="order__billrow">
                       <span>Ordered so far: <strong>{rupees(ordered)}</strong> + taxes</span>
-                      <button type="button" className="order__billbtn" onClick={askBill} disabled={busy}>Get the bill &amp; pay</button>
+                      <button type="button" className="order__billbtn" onClick={() => setConfirming(true)} disabled={busy || confirming}>Get the bill &amp; pay</button>
+                    </div>
+                  ) : null}
+                  {confirming && s?.status === 'open' ? (
+                    <div className="order__confirm" role="alertdialog" aria-labelledby="bill-confirm-q">
+                      <p id="bill-confirm-q"><strong>Ready for the bill?</strong> You won’t be able to add more from the app after this — ask our staff if you need anything else.</p>
+                      <div className="order__confirm-btns">
+                        <button type="button" className="order__billbtn" onClick={() => setConfirming(false)}>Not yet</button>
+                        <button type="button" className="waiter__btn" onClick={askBill} disabled={busy}>{busy ? 'Asking…' : 'Get the bill'}</button>
+                      </div>
                     </div>
                   ) : null}
                 </section>
@@ -480,7 +504,8 @@ export function OrderBar({ table }: { table?: string }) {
                     {s.bill.taxes.map(t => <div key={t.type}><dt>{t.type}{t.percent ? ` ${t.percent}%` : ''}</dt><dd>{rupees(t.amount)}</dd></div>)}
                     <div className="bill__total"><dt>Total</dt><dd>{rupees(s.bill.total)}</dd></div>
                   </dl>
-                  {s.bill.url ? <a className="order__billbtn" href={s.bill.url} target="_blank" rel="noreferrer">Open bill (PDF)</a> : null}
+                  <button type="button" className="order__billbtn" onClick={() => setShowBill(v => !v)} aria-expanded={showBill}>{showBill ? 'Hide full bill' : 'View full bill'}</button>
+                  {showBill ? <Receipt table={table} bill={s.bill} items={live.flatMap(k => k.items)} /> : null}
                   {(() => {
                     const totalPaise = Math.round(s.bill.total * 100);
                     const paidPaise = (s.payments ?? []).filter(p => p.status === 'paid').reduce((n, p) => n + p.amount, 0);
@@ -533,5 +558,52 @@ export function OrderBar({ table }: { table?: string }) {
         </dialog>
       ) : null}
     </>
+  );
+}
+
+/** The itemised bill, in our look (PetPooja's PDF is plain); prints on its own. */
+function Receipt({ table, bill, items }: { table: string; bill: NonNullable<NonNullable<SessionView['session']>['bill']>; items: { name: string; quantity: number; price: number }[] }) {
+  const rows = new Map<string, { name: string; quantity: number; price: number }>();
+  for (const i of items) {
+    const key = `${i.name}|${i.price}`;
+    const row = rows.get(key);
+    if (row) row.quantity += i.quantity; else rows.set(key, { ...i });
+  }
+  const taxed = bill.itemTotal - bill.discountTotal + bill.charges.reduce((n, c) => n + c.amount, 0) + bill.taxes.reduce((n, t) => n + t.amount, 0);
+  const roundOff = Math.round((bill.total - taxed) * 100) / 100;
+  const when = new Date(bill.receivedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  return (
+    <div className="receipt">
+      <header className="receipt__head">
+        <img src="/brand/skypark-wordmark-white.svg" alt="Skypark Cafe" className="receipt__logo" />
+        <p className="receipt__biz">{business.legalName}<br />{fullAddress()}{business.gstin ? <><br />GSTIN {business.gstin}</> : null}</p>
+      </header>
+      <div className="receipt__meta">
+        <span>Bill no. <strong>{bill.invoiceId}</strong></span>
+        <span>Table {table}</span>
+        <span>{when}</span>
+      </div>
+      <table className="receipt__items">
+        <thead><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead>
+        <tbody>
+          {[...rows.values()].map(r => (
+            <tr key={`${r.name}|${r.price}`}><td>{r.name}</td><td>{r.quantity}</td><td>{r.price.toFixed(2)}</td><td>{(r.price * r.quantity).toFixed(2)}</td></tr>
+          ))}
+        </tbody>
+      </table>
+      <dl className="receipt__sum">
+        <div><dt>Sub total</dt><dd>{rupees(bill.itemTotal)}</dd></div>
+        {bill.discountTotal ? <div><dt>Discount</dt><dd>−{rupees(bill.discountTotal)}</dd></div> : null}
+        {bill.charges.map(c => <div key={c.type}><dt>{c.type}</dt><dd>{rupees(c.amount)}</dd></div>)}
+        {bill.taxes.map(t => <div key={t.type}><dt>{t.type}{t.percent ? ` @ ${t.percent}%` : ''}</dt><dd>{rupees(t.amount)}</dd></div>)}
+        {roundOff ? <div><dt>Round off</dt><dd>{roundOff > 0 ? '+' : '−'}{rupees(Math.abs(roundOff))}</dd></div> : null}
+        <div className="receipt__total"><dt>Total</dt><dd>{rupees(bill.total)}</dd></div>
+      </dl>
+      <p className="receipt__thanks">Thank you for visiting Skypark!</p>
+      <div className="receipt__actions">
+        <button type="button" className="order__billbtn" onClick={() => window.print()}>Save or print</button>
+        {bill.url ? <a className="receipt__pdf" href={bill.url} target="_blank" rel="noreferrer">Till copy (PDF)</a> : null}
+      </div>
+    </div>
   );
 }

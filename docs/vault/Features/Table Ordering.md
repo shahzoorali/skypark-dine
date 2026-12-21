@@ -43,3 +43,8 @@ Guest orders from the table; rounds go to the kitchen as KOTs; guest asks for th
 - Order, KOT and bill state with PetPooja's reasons: DynamoDB `skypark-dine-docs` (ap-south-1), item `orders.json` (open tables) and `order/<id>` (finished).
 - Server logs: CloudWatch `/aws/amplify/dwzhgpn5a6cs0` (Amplify app for app.skyparkcafe.in). PetPooja errors are mostly stored on the KOT, not printed.
 - `/owner/log` lists admin actions only.
+
+## Bill and payment UI (`components/Ordering.tsx`)
+- "Get the bill & pay" asks in the sheet (no browser `confirm()`); test-mode payments go straight through on the Pay button.
+- Razorpay opens under a modal `<dialog>` (top layer), so the sheet closes while checkout is open and reopens after (`hideForCheckout` ref keeps the cart state).
+- "View full bill" shows our own itemised receipt (business details from `config/business.ts`, round-off worked out from the bill), with "Save or print" (print CSS prints only the receipt). PetPooja's plain PDF stays as a small "Till copy (PDF)" link.
