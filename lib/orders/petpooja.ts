@@ -123,7 +123,7 @@ export async function requestBill(input: { sessionId: string; table: string }): 
     outlet_id: restId,
     parent_order_id: input.sessionId,
     table_no: input.table,
-    platform_id: platformId,
+    platform_id: Number(platformId),
   });
 }
 
