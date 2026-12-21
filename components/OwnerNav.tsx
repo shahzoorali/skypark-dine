@@ -17,6 +17,7 @@ const LINKS = [
   { href: '/owner/health', label: 'Health', min: 'manager' },
   { href: '/owner/admins', label: 'Admins', min: 'owner' },
   { href: '/owner/log', label: 'Log', min: 'owner' },
+  { href: '/owner/logs', label: 'Server logs', min: 'owner' },
 ] as const;
 
 /** Top bar for every admin page: sections this person may open, who they are, sign out. */

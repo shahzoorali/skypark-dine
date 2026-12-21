@@ -1,3 +1,4 @@
+import { dlog } from '@/lib/debug';
 import { PetpoojaError } from '@/lib/petpooja';
 import type { Kot } from './types';
 
@@ -54,6 +55,7 @@ interface PetpoojaReply {
 
 async function post(path: string, body: unknown): Promise<PetpoojaReply> {
   const { base } = config();
+  await dlog('petpooja', `→ ${path}`, body);
   const response = await fetch(`${base}/${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -62,6 +64,7 @@ async function post(path: string, body: unknown): Promise<PetpoojaReply> {
     signal: AbortSignal.timeout(15_000),
   });
   const reply = (await response.json().catch(() => ({}))) as PetpoojaReply;
+  await dlog('petpooja', `← ${path} HTTP ${response.status}`, reply);
   if (!response.ok || reply.success !== true) {
     throw new PetpoojaError(reply.message || `PetPooja ${path} failed: HTTP ${response.status}`);
   }

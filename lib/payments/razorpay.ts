@@ -1,3 +1,4 @@
+import { dlog } from '@/lib/debug';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { orderingMode } from '@/lib/orderingMode';
 import type { OrderingMode } from '@/lib/orders/types';
@@ -64,6 +65,7 @@ export async function createRazorpayOrder(input: {
     signal: AbortSignal.timeout(15_000),
   });
   const data = (await response.json().catch(() => ({}))) as { id?: string; amount?: number; currency?: string; error?: { description?: string } };
+  await dlog('razorpay', `create order HTTP ${response.status} (${input.mode ?? 'current'} keys)`, { amount: input.amountPaise, receipt: input.receipt, reply: data });
   if (!response.ok || !data.id) throw new Error(data.error?.description ?? `Razorpay order failed: HTTP ${response.status}`);
   return { id: data.id, amount: data.amount ?? input.amountPaise, currency: data.currency ?? 'INR' };
 }

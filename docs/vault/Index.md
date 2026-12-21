@@ -18,7 +18,7 @@ Start with [[Architecture]].
 ## Runbooks
 - [[Local Dev]] · [[Deploy]] · [[Secrets and Env]]
 - [[Guest Storage Migration]] · [[WhatsApp Service Ops]] · [[SMS and DLT]]
-- [[Going Live Checklist]]
+- [[Going Live Checklist]] · [[Server Logs]]
 
 ## Decisions
 - [[Amplify over Vercel]] · [[DynamoDB Document Store]] · [[One Record per Guest]]

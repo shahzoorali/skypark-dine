@@ -57,3 +57,6 @@ Guest orders from the table; rounds go to the kitchen as KOTs; guest asks for th
 - `TABLE_KEY_REQUIRED=0` for now: links without a code still order and listen on `/tables/<t>-open`. Set it to `1` on Amplify once the new QR codes are on every table; then codeless or wrong-code links can't order or see the table.
 - Split billing is off (`SPLIT_BILLS = false` in `components/Ordering.tsx`): one Pay button for what's left. The server still accepts part payments.
 - Env: `LIVE_EVENTS_HTTP`, `LIVE_EVENTS_REALTIME`, `LIVE_EVENTS_API_KEY`, `TABLE_KEY_SECRET`, `TABLE_KEY_REQUIRED` (set on the Amplify `main` branch).
+
+## Till-only tables (tested 22 Dec 2026)
+- An item added on the POS to Table 15, with no app order on that table, did **not** reach the app: no callback arrived and `/api/orders?table=15` showed nothing. PetPooja seems to call back only for tables whose first order came from the app (Table 10 on 21 Dec got staff-added KOTs after an app order). Ask PetPooja whether callbacks can cover till-opened tables, or whether there is an API to read a table's running order. Callbacks are now logged; see [[Server Logs]].
