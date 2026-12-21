@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { getMenu } from '@/lib/petpooja';
 import type { MenuItem } from '@/lib/menu';
 import { openSessionFor, withSessions } from './store';
@@ -119,12 +118,12 @@ export async function placeOrder(input: {
       throw new OrderError('The bill for this table has been requested. Please ask our staff to add anything else.', 409);
     }
     if (!session) {
-      session = { id: `SP${Date.now()}`, table: input.table, openedAt: new Date().toISOString(), status: 'open', kots: [], mode: appMode };
+      session = { id: numericId(), table: input.table, openedAt: new Date().toISOString(), status: 'open', kots: [], mode: appMode };
       sessions.push(session);
     }
     const recent = session.kots.filter(k => k.source === 'app' && Date.now() - Date.parse(k.createdAt) < 10 * 60 * 1000);
     if (recent.length >= MAX_KOTS_PER_10_MIN) throw new OrderError('Lots of orders from this table just now — please ask our staff.', 429);
-    const kot: Kot = { id: randomUUID().replace(/-/g, '').slice(0, 16), createdAt: new Date().toISOString(), status: 'sending', source: 'app', items };
+    const kot: Kot = { id: numericId(), createdAt: new Date().toISOString(), status: 'sending', source: 'app', items };
     session.kots.push(kot);
     return { session: { ...session }, kot, mode: tableMode(session) };
   });
@@ -217,6 +216,15 @@ function itemsFrom(body: Body): KotItem[] {
     notes: str(i.instructions) || undefined,
     diet: i.is_veg === '1' ? 'veg' : 'nonveg',
   }));
+}
+
+/**
+ * PetPooja (Dec 2026) accepts only numeric parent_order_id and unique_id for
+ * outlet 83305: letters made save_order reply success but drop the KOT.
+ * ms timestamp + 3 random digits: 16 digits, unique enough, under 2^53.
+ */
+function numericId(): string {
+  return String(Date.now() * 1000 + Math.floor(Math.random() * 1000));
 }
 
 export async function applyCallback(event: string, body: Body): Promise<{ order_id?: string } | null> {

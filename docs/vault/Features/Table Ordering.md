@@ -30,3 +30,9 @@ Guest orders from the table; rounds go to the kitchen as KOTs; guest asks for th
 - Going live needs typed `LIVE` and `liveBlockers()` empty: live Razorpay key/secret/webhook secret, PETPOOJA_ORDER_BASE_URL / REST_ID / PLATFORM_ID.
 - **A table keeps the mode it opened in** (`session.mode`) for rounds, bill, Razorpay key set and settlement; "off" stops everything at once. Till-created (POS) tables are always live.
 - Gotcha: a fresh server uses the env value until its first `loadOrderingMode()`; any new code path that depends on the mode must load it first.
+
+## PetPooja order rules (from PetPooja, 21 Dec 2026)
+- `parent_order_id` (session id) and `unique_id` (KOT id) must be **numeric**. Letters (old `SP…` ids) made `save_order` reply success with `order_id: null` and nothing reached the till. Ids are now `ms timestamp × 1000 + 3 random digits` (`numericId()` in `lib/orders/index.ts`).
+- `table_no` must be a table name from the menu fetch's `tables` list (blank `tableNo` returns areas and tables). Live names: `1`–`19`, `Jango`, `Inside 1`–`Inside 4`, `R1`–`R11`…
+- Item `id` must be the menu fetch's item id.
+- The callback URL gets order acceptance and every KOT action done on the POS afterwards.
