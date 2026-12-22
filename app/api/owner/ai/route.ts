@@ -3,7 +3,7 @@ import { ConverseStreamCommand } from '@aws-sdk/client-bedrock-runtime';
 import { adminWith } from '@/lib/owner/auth';
 import { logAdmin } from '@/lib/owner/log';
 import { bedrock } from '@/lib/bedrock';
-import { EFFORTS, aiSettings, knownModel, modelLabel, saveAiSettings, type AiChange, type Effort } from '@/lib/aiSettings';
+import { EFFORTS, LIMITS, aiSettings, knownModel, limitOk, modelLabel, saveAiSettings, type AiChange, type Effort } from '@/lib/aiSettings';
 import { getMenu } from '@/lib/petpooja';
 import { WAITER_INSTRUCTIONS, menuForPrompt } from '@/lib/waiter';
 import { getWaiterNotes } from '@/lib/chats';
@@ -14,7 +14,7 @@ const lastTest = new Map<string, number>();
 
 /**
  * {action: 'test', model, effort, question}  manager+ — runs the real waiter prompt once (not saved as a chat)
- * {action: 'save', botModel?, botEffort?, memoryModel?, waiterOff?}  owner — logged
+ * {action: 'save', botModel?, botEffort?, memoryModel?, waiterOff?, perTable?, perAddress?}  owner — logged
  */
 export async function POST(request: Request) {
   const admin = await adminWith('manager');
@@ -72,6 +72,18 @@ export async function POST(request: Request) {
     if (body.memoryModel !== undefined) { if (!knownModel(body.memoryModel)) return NextResponse.json({ error: 'Unknown model.' }, { status: 400 }); change.memoryModel = body.memoryModel; }
     if (body.botEffort !== undefined) { if (!effortOk(body.botEffort)) return NextResponse.json({ error: 'Unknown thinking level.' }, { status: 400 }); change.botEffort = body.botEffort; }
     if (body.waiterOff !== undefined) change.waiterOff = body.waiterOff === true;
+    for (const kind of ['perTable', 'perAddress'] as const) {
+      const n = body[kind];
+      if (n === undefined) continue;
+      if (!limitOk(kind, n)) return NextResponse.json({ error: `The limit ${kind === 'perTable' ? 'per table' : 'per connection'} must be a whole number from ${LIMITS[kind].min} to ${LIMITS[kind].max}.` }, { status: 400 });
+      change[kind] = n;
+    }
+    if (change.perTable !== undefined || change.perAddress !== undefined) {
+      const now = await aiSettings(true);
+      if ((change.perAddress ?? now.perAddress) < (change.perTable ?? now.perTable)) {
+        return NextResponse.json({ error: 'The limit per connection can’t be lower than the limit per table.' }, { status: 400 });
+      }
+    }
     const lines = await saveAiSettings(change, admin.email);
     if (lines.length) await logAdmin(admin.email, 'changed AI settings', lines.join('; '));
     return NextResponse.json({ ok: true, changed: lines, settings: await aiSettings() });

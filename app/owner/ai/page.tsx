@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import { requireOwner } from '@/lib/owner/auth';
-import { EFFORTS, MODELS, aiSettings, modelLabel } from '@/lib/aiSettings';
+import { EFFORTS, LIMITS, MODELS, aiSettings, modelLabel } from '@/lib/aiSettings';
 import { OwnerNav } from '@/components/OwnerNav';
-import { AiSettingsForm } from '@/components/OwnerAi';
+import { AiLimitsForm, AiSettingsForm } from '@/components/OwnerAi';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'AI settings — SKYPARK CAFE', robots: { index: false, follow: false } };
@@ -11,7 +11,7 @@ const when = (iso?: string) => (iso ? new Date(iso).toLocaleString('en-IN', { ti
 
 export default async function OwnerAiPage() {
   const admin = await requireOwner('manager');
-  const s = await aiSettings();
+  const s = await aiSettings(true);
   const changed = when(s.updatedAt);
   return (
     <main className="app owner">
@@ -30,6 +30,7 @@ export default async function OwnerAiPage() {
         current={{ botModel: s.botModel, botEffort: s.botEffort, memoryModel: s.memoryModel, waiterOff: s.waiterOff }}
         canSave={admin.role === 'owner'}
       />
+      <AiLimitsForm current={{ perTable: s.perTable, perAddress: s.perAddress }} limits={LIMITS} canSave={admin.role === 'owner'} />
     </main>
   );
 }

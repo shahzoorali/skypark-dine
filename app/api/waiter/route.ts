@@ -9,6 +9,7 @@ import { findDish } from '@/lib/dish';
 import { WAITER_INSTRUCTIONS, menuForPrompt } from '@/lib/waiter';
 import { cookies } from 'next/headers';
 import { slugify } from '@/lib/photos';
+import { throttle } from '@/lib/throttle';
 import { CONSENT_COOKIE, GUEST_COOKIE, describeForWaiter, guestStore, record, touch } from '@/lib/guests';
 
 export const dynamic = 'force-dynamic';
@@ -19,26 +20,14 @@ const MAX_CHARS = 500;
 // Throttle (per instance). Each reply costs money; this stops a stuck client or
 // a casual flood, not a determined attacker. Everyone on the cafe Wi-Fi shares
 // one address, so the tight limit is per table (per address without a table).
-const hits = new Map<string, number[]>();
-const PER_TABLE = 20;
-const PER_ADDRESS = 200;
-const WINDOW_MS = 10 * 60 * 1000;
-
-function throttled(who: string, max: number): boolean {
-  const now = Date.now();
-  if (hits.size > 2000) for (const [k, at] of hits) if (now - at[at.length - 1] > WINDOW_MS) hits.delete(k);
-  const recent = (hits.get(who) ?? []).filter(t => now - t < WINDOW_MS);
-  recent.push(now);
-  hits.set(who, recent);
-  return recent.length > max;
-}
+// Owners set both on /owner/ai.
+const throttled = throttle(10 * 60 * 1000);
 
 export async function POST(request: Request) {
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'local';
   const rest = () => Response.json({ error: 'Let’s take a short break — try again in a few minutes.' }, { status: 429 });
-  if (throttled(`ip:${ip}`, PER_ADDRESS)) return rest();
-
-  const ai = await aiSettings();
+  const ai = await aiSettings(); // cached
+  if (throttled(`ip:${ip}`, ai.perAddress)) return rest();
   if (ai.waiterOff) {
     return Response.json({ error: 'The AI waiter is resting right now. Please ask our staff — they’re happy to help.' }, { status: 503 });
   }
@@ -67,7 +56,7 @@ export async function POST(request: Request) {
   }
 
   const table = typeof body.table === 'string' ? body.table.slice(0, 10) : undefined;
-  if (throttled(table ? `table:${table}` : `no-table:${ip}`, PER_TABLE)) return rest();
+  if (throttled(table ? `table:${table}` : `no-table:${ip}`, ai.perTable)) return rest();
   const menu = await getMenu({ tableNo: table });
   await loadOrderingMode();
   const dish =

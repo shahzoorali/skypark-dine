@@ -4,7 +4,7 @@
 - **Model**: Kimi K3 on AWS Bedrock, Mumbai, via the India-only inference profile `in.moonshotai.kimi-k3` (on-demand model ID is rejected; needs a profile). `ConverseStream`, `reasoning_effort: low` (first word ~2.5 s instead of ~5 s). Kimi K3 **rejects `temperature`**.
 - **Auth**: AWS credentials only (Amplify compute role `skypark-dine-compute`; locally your AWS profile). Needs `bedrock:InvokeModel*` on the Kimi models and the `in.` profile — see [[Secrets and Env]].
 - Env (all optional): `BOT_MODEL`, `BOT_EFFORT`, `MEMORY_MODEL`, `BEDROCK_REGION`.
-- Limits per server instance, per 10 minutes: 20 questions per table (per IP address without a table), 200 per IP address (guests on the cafe Wi-Fi share one).
+- Limits per server instance, per 10 minutes, set by owners on **/owner/ai** (doc `bot-settings`, logged): normally 20 questions per table (per IP address without a table), 200 per IP address (guests on the cafe Wi-Fi share one). Refused tries do not count (`lib/throttle.ts`, shared with `/api/orders`).
 
 ## What it knows (level 1)
 `knownGuest()` adds, for signed-in guests: first name, diet, allergies (from the [[Profile Journey]]), birthday/anniversary today or within 7 days (wished on the first turn only), loyalty progress, and remembered facts. Plus the old taste summary ([[Taste and Recommendations]]) when the personalisation cookie is yes. Never email or phone.

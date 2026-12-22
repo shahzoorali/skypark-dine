@@ -5,6 +5,7 @@ import { HERE_COOKIE, loadGeoLock, passed } from '@/lib/geoLock';
 import { liveConfigFor } from '@/lib/live';
 import { CONSENT_COOKIE, GUEST_COOKIE, guestStore, recordOrder } from '@/lib/guests';
 import { slugify } from '@/lib/photos';
+import { throttle } from '@/lib/throttle';
 import type { KotItem } from '@/lib/orders/types';
 
 export const dynamic = 'force-dynamic';
@@ -13,15 +14,7 @@ export const dynamic = 'force-dynamic';
 // the tight limit is per table; the address one only stops a flood.
 const PER_TABLE = 5;
 const PER_ADDRESS = 60;
-const hits = new Map<string, number[]>();
-function throttled(who: string, max: number): boolean {
-  const now = Date.now();
-  if (hits.size > 2000) for (const [k, at] of hits) if (now - at[at.length - 1] > 60_000) hits.delete(k);
-  const recent = (hits.get(who) ?? []).filter(t => now - t < 60_000);
-  recent.push(now);
-  hits.set(who, recent);
-  return recent.length > max;
-}
+const throttled = throttle(60_000);
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;

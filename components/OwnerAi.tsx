@@ -110,3 +110,50 @@ export function AiSettingsForm({ models, efforts, current, canSave }: { models: 
     </>
   );
 }
+
+type Range = { min: number; max: number; standard: number };
+type Limits = { perTable: number; perAddress: number };
+
+export function AiLimitsForm({ current, limits, canSave }: { current: Limits; limits: { perTable: Range; perAddress: Range }; canSave: boolean }) {
+  const router = useRouter();
+  const [table, setTable] = useState(String(current.perTable));
+  const [address, setAddress] = useState(String(current.perAddress));
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const dirty = Number(table) !== current.perTable || Number(address) !== current.perAddress;
+
+  const save = async () => {
+    setBusy(true); setMsg('');
+    try {
+      const r = await post({ action: 'save', perTable: Number(table), perAddress: Number(address) });
+      setMsg(r.changed.length ? `Saved: ${r.changed.join('; ')}. Live within 30 s.` : 'Nothing changed.');
+      router.refresh();
+    } catch (e) { setMsg((e as Error).message); }
+    setBusy(false);
+  };
+
+  const field = (label: string, note: string, value: string, set: (v: string) => void, r: Range) => (
+    <label>{label}
+      <input className="oguest__input" inputMode="numeric" maxLength={4} value={value} disabled={!canSave} onChange={e => set(e.target.value.replace(/\D/g, ''))} />
+      <span className="owner__muted">{note} {r.min} to {r.max}; normally {r.standard}.</span>
+    </label>
+  );
+
+  return (
+    <section className="owner__card">
+      <h2 className="owner__h2">Question limits, every 10 minutes</h2>
+      <p className="owner__fine">Over the limit, guests see “Let’s take a short break”. Each answer costs money, so higher limits can cost more.</p>
+      <div className="oai__grid">
+        {field('Per table', 'Shared by everyone at the table.', table, setTable, limits.perTable)}
+        {field('Per internet connection', 'Everyone on the cafe Wi-Fi together.', address, setAddress, limits.perAddress)}
+      </div>
+      {canSave ? (
+        <div className="ochat__row" style={{ marginTop: 12 }}>
+          <button className="owner__btn owner__btn--ok" disabled={busy || !dirty} onClick={save}>Save limits</button>
+          {dirty ? <button className="owner__btn" onClick={() => { setTable(String(current.perTable)); setAddress(String(current.perAddress)); setMsg(''); }}>Undo changes</button> : null}
+        </div>
+      ) : <p className="owner__fine">Only owners can change these.</p>}
+      {msg ? <p className="owner__fine" role="status">{msg}</p> : null}
+    </section>
+  );
+}
