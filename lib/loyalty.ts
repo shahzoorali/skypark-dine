@@ -26,15 +26,18 @@ export function addSpend(card: LoyaltyCard, paise: number, ref?: string): number
   return gifts;
 }
 
-/** Credits a settled app payment to the payer's card, if they are a member. */
-export async function creditPayment(guestId: string | undefined, paise: number, ref: string): Promise<void> {
-  if (!guestId) return;
+/** Credits a settled app payment to the payer's card, if they are a member. True once it is on the card. */
+export async function creditPayment(guestId: string | undefined, paise: number, ref: string): Promise<boolean> {
+  if (!guestId) return false;
   try {
-    await guestStore.update(guestId, profile => {
-      if (profile.loyalty && profile.account) addSpend(profile.loyalty, paise, ref);
-    });
+    return Boolean(await guestStore.update(guestId, profile => {
+      if (!profile.loyalty || !profile.account) return false;
+      addSpend(profile.loyalty, paise, ref);
+      return true;
+    }));
   } catch (error) {
     console.error('[loyalty] could not credit payment', ref, error);
+    return false;
   }
 }
 

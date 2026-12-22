@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Wordmark } from '@/components/Wordmark';
 import { FoodIcon } from '@/components/FoodIcons';
 import { GoogleButton } from '@/components/Guest';
+import { claimDone, claimDue } from '@/lib/visit';
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 
 interface CardView {
@@ -86,18 +87,20 @@ export function LoyaltyTeaser() {
   );
 }
 
-/** On the pay screen: payments only count for members, so nudge before paying. */
-export function JoinBeforePayHint() {
+/** On the thank-you page: the bill just paid can still go on a card. */
+export function JoinAfterPaying({ paid }: { paid: number }) {
   const { card } = useCard();
-  if (!card || card.member) return null;
+  const [due, setDue] = useState(false);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- read from the phone's storage once the page is up
+  useEffect(() => { setDue(Boolean(claimDue())); }, []);
+  if (!card || card.member || !due) return null;
   return (
-    <p className="order__fine loyalty-hint">
-      <FoodIcon name="hotDrink" size={18} />
-      <span>
-        <strong>{card.signedIn ? 'Get your card' : 'Sign in'} before you pay</strong> to fill cups toward a {inr(card.rewardAmount)} gift.{' '}
-        <Link href="/loyalty">{card.signedIn ? 'Get my card' : 'How it works'}</Link>
-      </span>
-    </p>
+    <section className="joinafter" aria-label="Loyalty card">
+      <p><FoodIcon name="hotDrink" size={30} /><span><strong>Add this {inr(paid)} to a loyalty card</strong>{card.cups} cups = {inr(card.rewardAmount)} gift. Free, today only.</span></p>
+      {!card.signedIn
+        ? <GoogleButton label="Sign in and add it" className="lgate__btn" returnTo="/profile?next=/loyalty" />
+        : <Link href={card.needsProfile ? '/profile?next=/loyalty' : '/loyalty'} className="btn-primary lgate__btn">{card.needsProfile ? 'Finish my profile · 1 min' : 'Get my free card'}</Link>}
+    </section>
   );
 }
 
@@ -111,6 +114,25 @@ export function LoyaltyCard() {
   const [editing, setEditing] = useState(false);
   const [pin, setPin] = useState('');
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string }>();
+
+  // Paid first, signed in after: put that bill on the card.
+  const member = card?.member;
+  useEffect(() => {
+    const claim = member ? claimDue() : undefined;
+    if (!claim) return;
+    let gone = false;
+    fetch('/api/loyalty', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'claim', claim }) })
+      .then(r => (r.ok ? r.json() : null))
+      .then((data: { added: number; card: CardView } | null) => {
+        if (!data?.added) return;
+        claimDone();
+        if (gone) return;
+        setCard(data.card);
+        setMessage({ kind: 'ok', text: `${inr(data.added)} from your bill is on your card.` });
+      })
+      .catch(() => { /* tried again next time */ });
+    return () => { gone = true; };
+  }, [member, setCard]);
 
   if (!card) return <div className="lcard lcard--loading" aria-busy="true" />;
 

@@ -71,6 +71,10 @@ export interface Payment {
   paidAt?: string;
   /** Guest cookie id of whoever started this payment, for loyalty credit. Never sent to the browser. */
   guestId?: string;
+  /** Private code of the phone that paid, so it can put this payment on a loyalty card after signing in. Never sent to the browser. */
+  claim?: string;
+  /** Already on someone's loyalty card. */
+  credited?: boolean;
 }
 
 /** What the browser is allowed to see about a table. */

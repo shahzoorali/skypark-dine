@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { liveConfigFor } from '@/lib/live';
 import { cookies } from 'next/headers';
 import { GUEST_COOKIE } from '@/lib/guests';
-import { OrderError, checkTable, cleanTable, simulatePayment } from '@/lib/orders';
+import { OrderError, checkTable, claimCode, cleanTable, simulatePayment } from '@/lib/orders';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   try {
     checkTable(table, body?.k);
     const guestId = (await cookies()).get(GUEST_COOKIE)?.value;
-    return NextResponse.json({ live: liveConfigFor(table, body?.k), ...await simulatePayment(table, body?.amount === undefined ? undefined : Number(body.amount), guestId, body?.k) });
+    return NextResponse.json({ live: liveConfigFor(table, body?.k), ...await simulatePayment(table, body?.amount === undefined ? undefined : Number(body.amount), guestId, body?.k, claimCode(body?.claim)) });
   } catch (error) {
     if (error instanceof OrderError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error('[payments]', error);

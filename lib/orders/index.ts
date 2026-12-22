@@ -46,7 +46,7 @@ function publicView(session?: TableSession): SessionView['session'] {
   const { id: _id, petpoojaParentId: _p, payLock: _l, ...rest } = session;
   void _id; void _p; void _l;
   // Guest ids are cookie values: never show them to others at the table.
-  return { ...rest, payments: rest.payments?.map(({ guestId: _g, ...p }) => (void _g, p)) };
+  return { ...rest, payments: rest.payments?.map(({ guestId: _g, claim: _c, ...p }) => (void _g, void _c, p)) };
 }
 
 /** Checkout closes itself after 5 minutes (client `timeout`), so a lock always outlives the payment window it guards. */
@@ -359,7 +359,7 @@ export function remainingPaise(session: TableSession): number {
  * everything still owed. A share is capped at what is left, and a share that
  * would leave less than ₹1 behind takes the remainder too.
  */
-export async function startPayment(table: string, amountPaise?: number, guestId?: string, payer = ''): Promise<
+export async function startPayment(table: string, amountPaise?: number, guestId?: string, payer = '', claim?: string): Promise<
   { kind: 'razorpay'; keyId: string; orderId: string; amount: number; table: string } | { kind: 'simulate'; amount: number } | { kind: 'paid'; view: SessionView }
 > {
   await loadOrderingMode();
@@ -397,7 +397,7 @@ export async function startPayment(table: string, amountPaise?: number, guestId?
     // Same Razorpay order for every try: Razorpay takes one successful payment
     // per order and refunds a late second one, so a retry can't charge twice.
     const open = s.payments?.findLast(p => p.status === 'created' && p.amount === amount && !p.orderId.startsWith('SIM'));
-    if (open) open.guestId = guestId;
+    if (open) Object.assign(open, { guestId, claim });
     return open?.orderId;
   });
   const keyId = razorpayKeyId(mode);
@@ -419,7 +419,7 @@ export async function startPayment(table: string, amountPaise?: number, guestId?
   }
   await withSessions(sessions => {
     const s = sessions.find(x => x.id === session.id);
-    if (s) (s.payments ??= []).push({ orderId: order.id, amount, status: 'created', guestId });
+    if (s) (s.payments ??= []).push({ orderId: order.id, amount, status: 'created', guestId, claim });
   });
   return { kind: 'razorpay', keyId, orderId: order.id, amount, table };
 }
@@ -487,7 +487,7 @@ export async function confirmPayment(input: { table: string; key?: unknown; orde
 }
 
 /** Test mode without Razorpay keys: pretend the guest paid their share. */
-export async function simulatePayment(table: string, amountPaise?: number, guestId?: string, key?: unknown): Promise<SessionView> {
+export async function simulatePayment(table: string, amountPaise?: number, guestId?: string, key?: unknown, claim?: string): Promise<SessionView> {
   await loadOrderingMode();
   const mode = tableMode(await openSessionFor(table));
   if (mode !== 'mock' || razorpayConfigured(mode)) throw new OrderError('Not available.', 404);
@@ -497,11 +497,40 @@ export async function simulatePayment(table: string, amountPaise?: number, guest
   const session = await openSessionFor(table);
   await withSessions(sessions => {
     const s = sessions.find(x => x.id === session?.id);
-    if (s) (s.payments ??= []).push({ orderId, amount: start.amount, status: 'created', guestId });
+    if (s) (s.payments ??= []).push({ orderId, amount: start.amount, status: 'created', guestId, claim });
   });
   await markPaid(orderId, `SIMPAY${Date.now()}`);
   const paid = (await allSessions()).find(s => s.id === session?.id);
   return paid && paidInApp(paid) ? paidView(paid) : viewFor(table, key);
+}
+
+async function markCredited(orderId: string, credited: boolean, guestId?: string) {
+  await withSessions(sessions => {
+    const p = sessions.flatMap(s => s.payments ?? []).find(p => p.orderId === orderId);
+    if (p) Object.assign(p, { credited }, guestId ? { guestId } : {});
+  });
+}
+
+/** A phone's private claim code, or nothing if it isn't one. */
+export const claimCode = (v: unknown) => (typeof v === 'string' && /^[a-f0-9]{32}$/.test(v) ? v : undefined);
+
+/**
+ * Puts what this phone paid, before its guest signed in, on their loyalty card.
+ * Each payment counts once, on one card, and only while its table is in the
+ * shared document (12 h after it closed). Returns the paise added.
+ */
+export async function claimPayments(guestId: string, claim: string): Promise<number> {
+  // Taken first, in one safe write, so two sign-ins can't both have it.
+  const mine = await withSessions(sessions => sessions.flatMap(s => s.payments ?? [])
+    .filter(p => p.claim === claim && p.status === 'paid' && !p.credited)
+    .map(p => { p.credited = true; return { orderId: p.orderId, amount: p.amount }; }));
+  let added = 0;
+  for (const p of mine) {
+    const ok = await creditPayment(guestId, p.amount, p.orderId);
+    await markCredited(p.orderId, ok, ok ? guestId : undefined);
+    if (ok) added += p.amount;
+  }
+  return added;
 }
 
 /**
@@ -527,7 +556,7 @@ export async function markPaid(razorpayOrderId: string, paymentId: string): Prom
   if (!done) return false;
 
   // Loyalty: the final amount this guest paid fills their cups (once per payment).
-  await creditPayment(done.payment.guestId, done.payment.amount, done.payment.orderId);
+  if (await creditPayment(done.payment.guestId, done.payment.amount, done.payment.orderId)) await markCredited(razorpayOrderId, true);
 
   await loadOrderingMode();
   if (done.fullyPaid && tableMode(done.session) === 'live' && done.session.bill) {

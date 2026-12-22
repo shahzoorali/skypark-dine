@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { RateDishes } from '@/components/Guest';
+import { JoinAfterPaying } from '@/components/Loyalty';
 import { Receipt } from '@/components/Ordering';
 import { clearPastOrders, usePastOrders, type PastOrder } from '@/lib/visit';
 
@@ -32,6 +33,7 @@ export function ThankYou() {
         <Link href="/orders" className="order__billbtn">My past orders</Link>
       </div>
       {open && last ? <Receipt table={last.table} bill={last.bill} items={last.items} /> : null}
+      {last && !last.counter ? <JoinAfterPaying paid={last.paid} /> : null}
       <RateDishes refresh />
       <p className="thanks__scan">Want to order more? Scan the QR code on your table again.</p>
     </div>

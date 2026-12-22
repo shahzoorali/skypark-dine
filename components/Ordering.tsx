@@ -1,10 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { SessionView } from '@/lib/orders/types';
 import { FoodIcon } from '@/components/FoodIcons';
-import { JoinBeforePayHint } from '@/components/Loyalty';
-import { currentVisit, finishVisit, rememberVisit, visitEnded } from '@/lib/visit';
+import { claimForPayment, currentVisit, finishVisit, rememberVisit, visitEnded } from '@/lib/visit';
 import { business, fullAddress } from '@/config/business';
 
 /* ── Cart: one per table, kept in localStorage so a reload keeps it ── */
@@ -448,6 +447,8 @@ function saveWho(who: Who) {
 /** Splitting the bill between phones: off for now (the server still accepts part payments). */
 const SPLIT_BILLS = false;
 
+const UNDO_SECONDS = 5;
+
 const KOT_LABEL: Record<string, string> = {
   sending: 'Sending…',
   sent: 'Waiting for the kitchen',
@@ -466,7 +467,8 @@ export function OrderBar({ table }: { table?: string }) {
   const [{ name, mobile }, setWho] = useState(readWho);
   const changeWho = (part: Partial<Who>) => { const next = { name, mobile, ...part }; setWho(next); saveWho(next); };
   const [split, setSplit] = useState(1);
-  const [confirming, setConfirming] = useState(false);
+  /** Seconds left to undo "Pay bill"; the till is asked at 0. */
+  const [undo, setUndo] = useState<number | null>(null);
   const [showBill, setShowBill] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const hideForCheckout = useRef(false);
@@ -503,11 +505,38 @@ export function OrderBar({ table }: { table?: string }) {
   const close = useCallback(() => {
     if (hideForCheckout.current) return;
     dialogRef.current?.close();
-    setConfirming(false);
+    setUndo(null); // closed before the till was asked: nothing happens
     setShowBill(false);
     setOpen(false);
     setError('');
   }, []);
+
+  async function askBill() {
+    setBusy(true);
+    setError('');
+    try {
+      const data = await post<SessionView>('/api/orders/bill', table!, {}, 'Could not ask for the bill.');
+      publish(data);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Asking for the bill stops app orders for the whole table, so it can be undone first.
+  const tableOpen = session?.session?.status === 'open';
+  const askBillRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    if (undo === null) return;
+    const timer = setTimeout(() => {
+      if (!tableOpen || undo <= 1) setUndo(null);
+      else setUndo(undo - 1);
+      if (tableOpen && undo <= 1) askBillRef.current();
+    }, tableOpen ? 1000 : 0);
+    return () => clearTimeout(timer);
+  }, [undo, tableOpen]);
+  useEffect(() => { askBillRef.current = () => void askBill(); });
 
   if (!table || !session?.enabled) return null;
 
@@ -532,29 +561,17 @@ export function OrderBar({ table }: { table?: string }) {
       if (e instanceof Dropped) {
         // It may have arrived: show what the table has before they send it twice.
         void refresh(table!);
-        setError('The connection dropped. Check “Ordered at this table” below before sending again.');
+        setError('The connection dropped. Check “Ordered at this table” before sending again.');
       } else setError((e as Error).message);
     } finally {
       setBusy(false);
     }
   }
 
-  async function askBill() {
-    setConfirming(false);
-    let payNow = false;
-    setBusy(true);
+  function payBill() {
     setError('');
-    try {
-      const data = await post<SessionView>('/api/orders/bill', table!, {}, 'Could not ask for the bill.');
-      publish(data);
-      // The bill is ready straight away (test mode, or a fast till): go to payment.
-      payNow = data.session?.status === 'billed' && data.pay === 'razorpay';
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-    if (payNow) await pay();
+    setOpen(true);
+    setUndo(UNDO_SECONDS);
   }
 
   async function pay(amount?: number) {
@@ -563,7 +580,7 @@ export function OrderBar({ table }: { table?: string }) {
     setPay('idle');
     try {
       type Start = { kind: 'razorpay'; keyId: string; orderId: string; amount: number } | { kind: 'simulate' } | { kind: 'paid'; view: SessionView };
-      const start = await post<Start>('/api/payments/start', table!, { amount, payer: payerId() }, 'Could not start the payment.');
+      const start = await post<Start>('/api/payments/start', table!, { amount, payer: payerId(), claim: claimForPayment() }, 'Could not start the payment.');
 
       if (start.kind === 'paid') {
         publish(start.view); // an earlier try had gone through
@@ -571,7 +588,7 @@ export function OrderBar({ table }: { table?: string }) {
       }
       if (start.kind === 'simulate') {
         // Test mode: the Pay button was the confirmation.
-        publish(await post<SessionView>('/api/payments/simulate', table!, { amount }, 'Payment failed.'));
+        publish(await post<SessionView>('/api/payments/simulate', table!, { amount, claim: claimForPayment() }, 'Payment failed.'));
         return;
       }
 
@@ -633,29 +650,97 @@ export function OrderBar({ table }: { table?: string }) {
 
   if (count === 0 && kots.length === 0) return null;
 
+  const billable = s?.status === 'open' && live.length > 0;
+  const canPayBill = billable && count === 0;
+  const billLabel = session.pay === 'none' ? 'Get bill' : 'Pay bill';
+  const orderedCount = live.flatMap(k => k.items).reduce((n, i) => n + i.quantity, 0);
+  const refused = kots.length - live.length;
+  const rounds = (
+    <ol className="order__kots">
+      {kots.map((kot, n) => (
+        <li key={kot.id} className={`kot kot--${kot.status}`}>
+          <div className="kot__head">
+            <span>Round {n + 1}{kot.source === 'pos' ? ' · added by staff' : ''}</span>
+            <span className="kot__status">{KOT_LABEL[kot.status]}</span>
+          </div>
+          <ul>
+            {kot.items.map((item, i) => (
+              <li key={i}>{item.quantity} × {item.name}{item.notes ? <em> — {item.notes}</em> : null}</li>
+            ))}
+          </ul>
+          {kot.reason ? <p className="kot__reason">{kot.reason}</p> : null}
+        </li>
+      ))}
+    </ol>
+  );
+  const payArea = (bill: NonNullable<NonNullable<typeof s>['bill']>) => {
+      const totalPaise = Math.round(bill.total * 100);
+      const paidPaise = (s?.payments ?? []).filter(p => p.status === 'paid').reduce((n, p) => n + p.amount, 0);
+      const leftPaise = Math.max(0, totalPaise - paidPaise);
+      const sharePaise = SPLIT_BILLS && split > 1 ? Math.min(leftPaise, Math.ceil(totalPaise / split)) : leftPaise;
+      const paidCount = (s?.payments ?? []).filter(p => p.status === 'paid').length;
+      if (phase !== 'idle') return <PayCheck slow={phase === 'slow'} table={table} amount={leftPaise / 100} />;
+      if (otherPaying) {
+        return (
+          <div className="paycheck" role="status">
+            <span className="paycheck__spin" aria-hidden="true" />
+            <p><strong>Someone at your table is paying</strong>This updates when they finish.</p>
+          </div>
+        );
+      }
+      if (session.pay === 'none') {
+        return <p className="order__fine">Pay at the counter or ask your server for the card machine.</p>;
+      }
+      return (
+        <>
+          {paidPaise > 0 ? (
+            <p className="bill__progress">
+              Paid so far {rupees(paidPaise / 100)} ({paidCount} payment{paidCount > 1 ? 's' : ''}) · <strong>Left to pay {rupees(leftPaise / 100)}</strong>
+            </p>
+          ) : null}
+          {SPLIT_BILLS ? <div className="split" role="group" aria-label="Split the bill">
+            <span className="split__label">Split between</span>
+            <div className="qty qty--small">
+              <button type="button" onClick={() => setSplit(n => Math.max(1, n - 1))} aria-label="Fewer people">−</button>
+              <span>{split}</span>
+              <button type="button" onClick={() => setSplit(n => Math.min(12, n + 1))} aria-label="More people">+</button>
+            </div>
+            <span className="split__label">{split === 1 ? 'person' : `people · ${rupees(Math.ceil(totalPaise / split) / 100)} each`}</span>
+          </div> : null}
+          {note && !error ? <p className="order__error" role="alert">{note}</p> : null}
+          <button type="button" className="waiter__btn order__send" onClick={() => pay(sharePaise)} disabled={busy}>
+            {busy ? 'Opening payment…' : split > 1 && sharePaise < leftPaise ? `Pay my share · ${rupees(sharePaise / 100)}` : `Pay ${rupees(leftPaise / 100)}`}
+          </button>
+          {SPLIT_BILLS && split > 1 ? <p className="order__fine">Everyone opens this page on their own phone and pays their share. The table is settled once it adds up.</p> : null}
+          <p className="order__fine">UPI, card or netbanking. Or pay at the counter.</p>
+        </>
+      );
+  };
+  const billRow = (
+    <div className="order__billrow">
+      <span>So far <strong>{rupees(ordered)}</strong> + taxes</span>
+      <button type="button" className={count ? 'order__billbtn' : 'waiter__btn'} onClick={payBill} disabled={busy}>{busy ? 'Asking…' : billLabel}</button>
+    </div>
+  );
+
   return (
     <>
-      <button type="button" className={`orderbar${flash ? ' orderbar--flash' : ''}`} onClick={() => setOpen(true)}>
-        <FoodIcon name="cloche" size={30} className="orderbar__icon" />
-        {flash ? (
-          <>
+      <div className={`orderbar${flash ? ' orderbar--flash' : ''}`}>
+        <button type="button" className="orderbar__main" onClick={() => setOpen(true)}>
+          <FoodIcon name="cloche" size={30} className="orderbar__icon" />
+          {flash ? (
             <span className="orderbar__label" role="status">{flash}</span>
-            <span className="orderbar__total">View</span>
-          </>
-        ) : count > 0 ? (
-          <>
+          ) : count > 0 ? (
             <span className="orderbar__label">View order · {count} item{count > 1 ? 's' : ''}</span>
-            <span className="orderbar__total">{rupees(total)}</span>
-          </>
-        ) : (
-          <>
+          ) : (
             <span className="orderbar__label">
               {phase !== 'idle' ? 'Checking your payment…' : otherPaying ? 'Someone is paying the bill' : s?.status === 'billed' ? 'Your bill is ready — pay now' : s?.status === 'bill_requested' ? 'Bill requested' : `Table ${table} · ${live.length} order${live.length === 1 ? '' : 's'}`}
             </span>
-            <span className="orderbar__total">{pending ? 'Updating…' : 'View'}</span>
-          </>
-        )}
-      </button>
+          )}
+          {canPayBill ? null : <span className="orderbar__total">{!flash && count > 0 ? rupees(total) : pending && !flash ? 'Updating…' : 'View'}</span>}
+        </button>
+        {canPayBill ? <button type="button" className="orderbar__pay" onClick={payBill} disabled={busy}>{billLabel}</button> : null}
+      </div>
 
       {open ? (
         <dialog
@@ -713,52 +798,15 @@ export function OrderBar({ table }: { table?: string }) {
                   ) : null}
 
                   <p className="order__fine">Prices exclude taxes. Your bill comes from our till.</p>
-                  {canOrder ? (
-                    <button type="button" className="waiter__btn order__send" onClick={send} disabled={busy}>
-                      {busy ? 'Sending…' : `Send to kitchen · ${rupees(total)}`}
-                    </button>
-                  ) : (
-                    <p className="order__error">The bill has been requested, so please ask our staff to add anything else.</p>
-                  )}
+                  {canOrder ? null : <p className="order__error">The bill has been requested, so please ask our staff to add anything else.</p>}
                 </section>
               ) : null}
 
-              {error ? <p className="order__error" role="alert">{error}</p> : null}
-
-              {kots.length ? (
+              {kots.length && s?.status === 'open' ? (
                 <section>
                   <h3 className="order__h">Ordered at this table</h3>
-                  <ol className="order__kots">
-                    {kots.map((kot, n) => (
-                      <li key={kot.id} className={`kot kot--${kot.status}`}>
-                        <div className="kot__head">
-                          <span>Round {n + 1}{kot.source === 'pos' ? ' · added by staff' : ''}</span>
-                          <span className="kot__status">{KOT_LABEL[kot.status]}</span>
-                        </div>
-                        <ul>
-                          {kot.items.map((item, i) => (
-                            <li key={i}>{item.quantity} × {item.name}{item.notes ? <em> — {item.notes}</em> : null}</li>
-                          ))}
-                        </ul>
-                        {kot.reason ? <p className="kot__reason">{kot.reason}</p> : null}
-                      </li>
-                    ))}
-                  </ol>
-                  {s?.status === 'open' && live.length ? (
-                    <div className="order__billrow">
-                      <span>Ordered so far: <strong>{rupees(ordered)}</strong> + taxes</span>
-                      <button type="button" className="order__billbtn" onClick={() => setConfirming(true)} disabled={busy || confirming}>Get the bill &amp; pay</button>
-                    </div>
-                  ) : null}
-                  {confirming && s?.status === 'open' ? (
-                    <div className="order__confirm" role="alertdialog" aria-labelledby="bill-confirm-q">
-                      <p id="bill-confirm-q"><strong>Ready for the bill?</strong> You won’t be able to add more from the app after this — ask our staff if you need anything else.</p>
-                      <div className="order__confirm-btns">
-                        <button type="button" className="order__billbtn" onClick={() => setConfirming(false)}>Not yet</button>
-                        <button type="button" className="waiter__btn" onClick={askBill} disabled={busy}>{busy ? 'Asking…' : 'Get the bill'}</button>
-                      </div>
-                    </div>
-                  ) : null}
+                  {rounds}
+                  {billable && count > 0 && undo === null ? billRow : null}
                 </section>
               ) : null}
 
@@ -793,60 +841,53 @@ export function OrderBar({ table }: { table?: string }) {
                   })()}
                   <button type="button" className="order__billbtn" onClick={() => setShowBill(v => !v)} aria-expanded={showBill}>{showBill ? 'Hide full bill' : 'View full bill'}</button>
                   {showBill ? <Receipt table={table} bill={s.bill} items={s.bill.items?.length ? s.bill.items : live.flatMap(k => k.items)} /> : null}
-                  {(() => {
-                    const totalPaise = Math.round(s.bill.total * 100);
-                    const paidPaise = (s.payments ?? []).filter(p => p.status === 'paid').reduce((n, p) => n + p.amount, 0);
-                    const leftPaise = Math.max(0, totalPaise - paidPaise);
-                    const sharePaise = SPLIT_BILLS && split > 1 ? Math.min(leftPaise, Math.ceil(totalPaise / split)) : leftPaise;
-                    const paidCount = (s.payments ?? []).filter(p => p.status === 'paid').length;
-                    if (phase !== 'idle') return <PayCheck slow={phase === 'slow'} table={table} amount={leftPaise / 100} />;
-                    if (otherPaying) {
-                      return (
-                        <div className="paycheck" role="status">
-                          <span className="paycheck__spin" aria-hidden="true" />
-                          <p><strong>Someone at your table is paying</strong>This updates when they finish.</p>
-                        </div>
-                      );
-                    }
-                    if (session.pay === 'none') {
-                      return <p className="order__fine">Pay at the counter or ask your server for the card machine.</p>;
-                    }
-                    return (
-                      <>
-                        {paidPaise > 0 ? (
-                          <p className="bill__progress">
-                            Paid so far {rupees(paidPaise / 100)} ({paidCount} payment{paidCount > 1 ? 's' : ''}) · <strong>Left to pay {rupees(leftPaise / 100)}</strong>
-                          </p>
-                        ) : null}
-                        {SPLIT_BILLS ? <div className="split" role="group" aria-label="Split the bill">
-                          <span className="split__label">Split between</span>
-                          <div className="qty qty--small">
-                            <button type="button" onClick={() => setSplit(n => Math.max(1, n - 1))} aria-label="Fewer people">−</button>
-                            <span>{split}</span>
-                            <button type="button" onClick={() => setSplit(n => Math.min(12, n + 1))} aria-label="More people">+</button>
-                          </div>
-                          <span className="split__label">{split === 1 ? 'person' : `people · ${rupees(Math.ceil(totalPaise / split) / 100)} each`}</span>
-                        </div> : null}
-                        <JoinBeforePayHint />
-                        {note && !error ? <p className="order__error" role="alert">{note}</p> : null}
-                        <button type="button" className="waiter__btn order__send" onClick={() => pay(sharePaise)} disabled={busy}>
-                          {busy ? 'Opening payment…' : split > 1 && sharePaise < leftPaise ? `Pay my share · ${rupees(sharePaise / 100)}` : `Pay ${rupees(leftPaise / 100)}`}
-                        </button>
-                        {SPLIT_BILLS && split > 1 ? <p className="order__fine">Everyone opens this page on their own phone and pays their share. The table is settled once it adds up.</p> : null}
-                        <p className="order__fine">UPI, cards and netbanking via Razorpay. Or pay at the counter.</p>
-                      </>
-                    );
-                  })()}                </section>
+                </section>
+              ) : null}
+
+              {kots.length && s?.status !== 'open' ? (
+                <details className="order__fold">
+                  <summary>{orderedCount} item{orderedCount === 1 ? '' : 's'} ordered{refused ? ` · ${refused} round${refused === 1 ? '' : 's'} not accepted` : ''}</summary>
+                  {rounds}
+                </details>
               ) : null}
 
               {session.mode === 'mock' && s ? (
                 <button type="button" className="chat__link" onClick={newTable}>Test mode: clear this table</button>
               ) : null}
             </div>
+
+            <SheetFoot mode={undo !== null ? 'undo' : lines.length && canOrder ? 'send' : billable ? 'bill' : s?.bill ? 'pay' : ''}>
+              {error ? <p className="order__error" role="alert">{error}</p> : null}
+              {undo !== null ? (
+                <div className="order__undo" role="status">
+                  <p><strong>Getting your bill…</strong>{count ? 'Your unsent items will be left out. ' : ''}To add more after this, ask our staff.</p>
+                  <button type="button" className="order__billbtn" onClick={() => setUndo(null)}>Undo <span aria-hidden="true">({undo})</span></button>
+                </div>
+              ) : lines.length && canOrder ? (
+                <button type="button" className="waiter__btn order__send" onClick={send} disabled={busy}>
+                  {busy ? 'Sending…' : `Send to kitchen · ${rupees(total)}`}
+                </button>
+              ) : billable ? billRow : s?.bill ? payArea(s.bill) : null}
+            </SheetFoot>
           </div>
         </dialog>
       ) : null}
     </>
+  );
+}
+
+/**
+ * The sheet's fixed bottom. Its buttons replace each other in the same spot, so
+ * taps are ignored briefly after a change: a double tap on "Pay bill" must not
+ * hit "Undo", nor one on "Send to kitchen" hit "Pay bill".
+ */
+function SheetFoot({ mode, children }: { mode: string; children: React.ReactNode }) {
+  const since = useRef(0);
+  useLayoutEffect(() => { since.current = performance.now(); }, [mode]);
+  return (
+    <footer className="order__foot" onClickCapture={e => { if (performance.now() - since.current < 700) { e.preventDefault(); e.stopPropagation(); } }}>
+      {children}
+    </footer>
   );
 }
 

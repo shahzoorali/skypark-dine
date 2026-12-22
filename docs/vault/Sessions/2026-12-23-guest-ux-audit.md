@@ -11,8 +11,8 @@ Walked on localhost at 375×812 (test mode, simulated payment). **Bugs 1–6 fix
 6. **Before setting `TABLE_KEY_REQUIRED=1`**: `placeOrder` and `askForBill` return `viewFor(table)` without the code, so the reply would be `enabled: false` and the order bar would vanish after ordering. From code.
 
 ## Friction
-- Pay is below the fold after 3 rounds (y=1023 on an 812 px screen); rounds are listed above the bill.
-- 4 taps from menu to Razorpay: order bar, Get the bill & pay, Get the bill, Pay.
+- ~~Pay is below the fold after 3 rounds (y=1023 on an 812 px screen); rounds are listed above the bill~~ Fixed: Pay stays at the bottom of the sheet.
+- ~~4 taps from menu to Razorpay~~ Fixed: two taps with undo ([[Pay Bill Has an Undo, Not a Question]]).
 - Home: radio takes 244 px; menu starts at 549 px. /menu: about 290 px of bars before the first dish; 222 dishes, 30 sections, 32,690 px long.
 - Bottom bars take 127 px once there is a cart.
 

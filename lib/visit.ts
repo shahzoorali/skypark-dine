@@ -94,6 +94,40 @@ export function activeTable(): string | undefined {
   }
 }
 
+/* ── Loyalty after paying: this phone's private code, sent with its payments ── */
+
+const CLAIM = 'skypark.claim';
+const CLAIM_DUE = 'skypark.claimdue';
+const CLAIM_MS = 12 * 60 * 60 * 1000;
+
+/** Sent when paying. Proves later that this phone made the payment. */
+export function claimForPayment(): string | undefined {
+  try {
+    let code = localStorage.getItem(CLAIM);
+    if (!code) {
+      code = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+      localStorage.setItem(CLAIM, code);
+    }
+    localStorage.setItem(CLAIM_DUE, String(Date.now()));
+    return code;
+  } catch {
+    return undefined; // storage blocked: this bill can't be added later
+  }
+}
+
+/** The code, while a payment from the last 12 hours may still go on a card. */
+export function claimDue(): string | undefined {
+  try {
+    return Date.now() - Number(localStorage.getItem(CLAIM_DUE)) < CLAIM_MS ? localStorage.getItem(CLAIM) ?? undefined : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function claimDone() {
+  try { localStorage.removeItem(CLAIM_DUE); } catch { /* storage blocked */ }
+}
+
 /** The bill is paid or settled: keep it as a past order and leave the table. */
 export function finishVisit(table: string, session: NonNullable<SessionView['session']>, test: boolean) {
   const paid = (session.payments ?? []).filter(p => p.status === 'paid');

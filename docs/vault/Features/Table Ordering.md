@@ -45,7 +45,7 @@ Guest orders from the table; rounds go to the kitchen as KOTs; guest asks for th
 - `/owner/log` lists admin actions only.
 
 ## Bill and payment UI (`components/Ordering.tsx`)
-- "Get the bill & pay" asks in the sheet (no browser `confirm()`); test-mode payments go straight through on the Pay button.
+- Two taps to pay: **Pay bill** on the order bar (when the cart is empty), then **Pay ₹…** fixed at the bottom of the sheet. A 5-second Undo runs before the till is asked; closing the sheet also cancels. The bottom buttons swap in place, so `SheetFoot` ignores taps for 0.7 s after a change (double taps). See [[Pay Bill Has an Undo, Not a Question]]. Once billed, the rounds fold into "N items ordered". Test-mode payments go straight through on the Pay button.
 - Razorpay opens under a modal `<dialog>` (top layer), so the sheet closes while checkout is open and reopens after (`hideForCheckout` ref keeps the cart state).
 - "View full bill" shows our own itemised receipt (business details from `config/business.ts`, round-off worked out from the bill), with "Save or print" (print CSS prints only the receipt). PetPooja's plain PDF stays as a small "Till copy (PDF)" link.
 

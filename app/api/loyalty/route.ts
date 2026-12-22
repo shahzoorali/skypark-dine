@@ -5,6 +5,7 @@ import {
   guestStore,
 } from '@/lib/guests';
 import { isComplete } from '@/lib/profileCore';
+import { claimCode, claimPayments } from '@/lib/orders';
 import { loadOrderingMode } from '@/lib/orderingMode';
 import { addSpend, cardView as view, cleanPersonal, demoEnabled, newCard, rules } from '@/lib/loyalty';
 
@@ -58,6 +59,7 @@ export async function GET() {
 
 /**
  * { action: 'join' }             — guest joins (this is also their consent to a profile)
+ * { action: 'claim', claim }     — adds what this phone paid before its guest signed in
  * { action: 'demo-spend', amount } — DEMO ONLY: adds a pretend bill (on unless LOYALTY_DEMO=off; never when ordering is live)
  * { action: 'personal', personal } — guest saves the back of their card (name, birthday, socials)
  * { action: 'scratch' }          — guest opens an unlocked gift, revealing a reward
@@ -96,6 +98,15 @@ export async function POST(request: Request) {
   const id = existing.id;
   if (!isComplete(existing.details)) {
     return Response.json({ error: 'Finish your profile to use the card.', needsProfile: true }, { status: 409 });
+  }
+
+  if (body.action === 'claim') {
+    const code = claimCode((body as { claim?: unknown }).claim);
+    if (!code) return Response.json({ error: 'Nothing to add.' }, { status: 400 });
+    if (!existing.loyalty) return Response.json({ error: 'Join the loyalty card first.' }, { status: 400 });
+    const added = await claimPayments(id, code);
+    const now = await guestStore.get(id);
+    return Response.json({ added: added / 100, card: view(now ?? existing) });
   }
 
   if (body.action === 'demo-spend') {
