@@ -58,6 +58,15 @@ Guest orders from the table; rounds go to the kitchen as KOTs; guest asks for th
 - Split billing is off (`SPLIT_BILLS = false` in `components/Ordering.tsx`): one Pay button for what's left. The server still accepts part payments.
 - Env: `LIVE_EVENTS_HTTP`, `LIVE_EVENTS_REALTIME`, `LIVE_EVENTS_API_KEY`, `TABLE_KEY_SECRET`, `TABLE_KEY_REQUIRED` (set on the Amplify `main` branch).
 
+## After paying: thank-you page, visit ends (22 Dec 2026)
+- PetPooja sends `close` about 25 s after `bill_settlement`, so a phone re-reading the table then saw an empty table page. The thank-you screen therefore never depends on the table being open.
+- `lib/visit.ts` (browser): remembers the visit this phone is part of (table + `openedAt`), keeps past orders, and marks the table as ended in this tab. `components/VisitGuard.tsx` (layout) opens `/thanks` and strips `?table=` if Back or reload returns to it.
+- Phones send `v=<openedAt>` on `GET /api/orders`; `viewFor` answers with their paid bill even after the table closed (closed tables stay in the shared doc 12 h). Without a matching `v`, a paid table reads as **empty**, so the next guests never see the last bill.
+- Every phone that was part of the visit goes to `/thanks`, not only the payer.
+- **Settled at the counter**: a till `close` on a table that has a bill also opens `/thanks`, worded "settled at the counter" with the bill total. A close without a bill (cleared or cancelled table) does not. The close callback is not known to say *paid*, so a billed table that staff void and close would show it too.
+- To order again the guest scans the QR: a fresh load of a table link clears the ended mark. QR codes are fixed, so a saved or retyped table link counts as a scan too.
+- `/orders` "My past orders": last 20 bills (app or counter), in localStorage on that phone only; starts empty for visits before this change. Cleared there, or by "forget me". Linked from `/thanks` and the home page.
+
 ## Till-only tables (tested 22 Dec 2026)
 - An item added on the POS to Table 15, with no app order on that table, did **not** reach the app: no callback arrived and `/api/orders?table=15` showed nothing. PetPooja seems to call back only for tables whose first order came from the app (Table 10 on 21 Dec got staff-added KOTs after an app order). Ask PetPooja whether callbacks can cover till-opened tables, or whether there is an API to read a table's running order. Callbacks are now logged; see [[Server Logs]].
 

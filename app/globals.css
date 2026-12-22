@@ -1328,7 +1328,6 @@ a.card:active { transform: scale(0.985); }
 .bill dl div { display: flex; justify-content: space-between; }
 .bill dd { margin: 0; }
 .bill__total { padding-top: 8px; border-top: 1px solid rgba(245,240,232,.14); font-weight: 800; font-size: 18px; }
-.bill__paid { margin: 0; padding: 12px; border-radius: var(--radius-sm); background: rgba(127,209,139,.15); color: #9be3a6; font-weight: 700; }
 .bill__progress { margin: 0 0 var(--space-3); color: var(--fg-on-inverse); font-size: 14px; }
 .split { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: var(--space-3); color: var(--fg-on-inverse); font-size: 14px; }
 .split .qty { position: static; box-shadow: none; }
@@ -2030,3 +2029,23 @@ html:not([data-turn])::view-transition-old(*) { display: none; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   ::view-transition-old(*) { display: none; }
 }
+
+/* ── Thank-you page and past orders ── */
+.thankspage { padding: 28px var(--space-4) 120px; text-align: center; }
+.thanks { display: grid; justify-items: center; gap: 10px; margin-top: 36px; }
+.thanks > .receipt, .thanks > .ratedishes { width: 100%; text-align: left; }
+.thanks__tick { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; background: #7fd18b; color: #14301a; }
+.thanks__title { margin: 8px 0 0; font-family: var(--font-display); font-weight: 900; font-size: 34px; color: var(--fg-on-inverse); }
+.thanks__paid { margin: 0; font-size: 18px; color: var(--fg-on-inverse); }
+.thanks__text { margin: 0; color: var(--fg-on-inverse-2); line-height: 1.5; }
+.thanks__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 14px 0 4px; }
+.thanks__actions .notfound__btn { flex: 1 0 100%; justify-content: center; }
+.thanks__actions .order__billbtn { min-height: 44px; }
+.thanks__scan { margin: 10px 0 0; padding: 12px 16px; border-radius: var(--radius-sm); background: rgba(245,240,232,.08); color: var(--fg-on-inverse); font-size: 14px; }
+.pastpage { padding: var(--space-4) var(--space-4) 120px; display: grid; gap: var(--space-3); }
+.pastorders { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.pastorder { border: 1px solid rgba(255,255,255,.14); border-radius: 14px; padding: 0 14px; }
+.pastorder__head { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 14px 0; border: 0; background: none; color: var(--fg-on-inverse); font: inherit; text-align: left; cursor: pointer; }
+.pastorder__sub { display: block; margin-top: 3px; font-size: 13px; color: var(--fg-on-inverse-2); }
+.pastorder__total { white-space: nowrap; font-weight: 800; }
+.pastlink { display: flex; justify-content: space-between; align-items: center; min-height: 48px; margin: var(--space-3) var(--space-4) 0; padding: 0 16px; border: 1px solid rgba(255,255,255,.14); border-radius: 14px; color: var(--fg-on-inverse); font-weight: 700; text-decoration: none; }

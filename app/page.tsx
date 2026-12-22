@@ -9,6 +9,7 @@ import { waiterDishes } from '@/lib/waiter';
 import { categoryTiles, withQuery } from '@/lib/categories';
 import { CategoryIcon } from '@/components/CategoryIcons';
 import { ShortsRail, ShoutoutWall } from '@/components/Community';
+import { PastOrdersLink } from '@/components/PastOrders';
 import { RadioBanner } from '@/components/Radio';
 import { EventsSection } from '@/components/EventsSection';
 import { MerchSection } from '@/components/MerchSection';
@@ -59,6 +60,7 @@ export default async function HomePage({
       <AccountBar />
       <ForYou table={table} />
       <LoyaltyTeaser />
+      <PastOrdersLink />
 
       <section className="home__section" aria-labelledby="sections-title">
         <div className="home__section-head">

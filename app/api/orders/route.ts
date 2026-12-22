@@ -20,7 +20,7 @@ function throttled(ip: string): boolean {
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const table = cleanTable(params.get('table'));
-  return NextResponse.json(await viewFor(table, params.get('k')), { headers: { 'Cache-Control': 'no-store' } });
+  return NextResponse.json(await viewFor(table, params.get('k'), params.get('v')), { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function POST(request: Request) {

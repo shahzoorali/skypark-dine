@@ -1,6 +1,6 @@
 import { getMenu } from '@/lib/petpooja';
 import type { MenuItem } from '@/lib/menu';
-import { openSessionFor, withSessions } from './store';
+import { allSessions, openSessionFor, withSessions } from './store';
 import * as petpooja from './petpooja';
 import { checkoutSignatureValid, createRazorpayOrder, razorpayConfigured, razorpayKeyId } from '@/lib/payments/razorpay';
 import type { Bill, Kot, KotItem, OrderingMode, SessionView, TableSession } from './types';
@@ -54,11 +54,30 @@ export function checkTable(table: string, key: unknown): void {
   if (!tableAllowed(table, key)) throw new OrderError('Please scan the QR code on your table to order.', 403);
 }
 
-export async function viewFor(table?: string, key?: unknown): Promise<SessionView> {
+/** Paid in full through the app (the till may have closed the table since). */
+const paidInApp = (s: TableSession) =>
+  Boolean(s.bill) && Boolean(s.payments?.some(p => p.status === 'paid')) && remainingPaise(s) < 100;
+
+/** Settled at the till: closed with a bill the app did not collect. A table closed without a bill was only cleared. */
+const settledAtTill = (s: TableSession) => s.status === 'closed' && Boolean(s.bill) && !paidInApp(s);
+
+/** The finished visit, for the phones that were part of it. No live channel: they are leaving the table. */
+const paidView = (s: TableSession): SessionView =>
+  ({ enabled: true, mode: tableMode(s), table: s.table, pay: 'none', session: publicView({ ...s, status: paidInApp(s) ? 'paid' : 'closed' }) });
+
+/**
+ * `visit` is the openedAt of the visit this phone is part of. Its finished bill
+ * (paid in the app, or settled at the till) is shown after the table closes; anyone
+ * else sees a paid table as empty, ready for the next guests.
+ */
+export async function viewFor(table?: string, key?: unknown, visit?: string | null): Promise<SessionView> {
   await loadOrderingMode();
   if (orderingMode() === 'off' || !table) return { enabled: false, mode: orderingMode(), table };
   if (!tableAllowed(table, key)) return { enabled: false, mode: orderingMode(), table, locked: true };
+  const mine = visit ? (await allSessions()).find(s => s.table === table && s.openedAt === visit && (paidInApp(s) || settledAtTill(s))) : undefined;
+  if (mine) return paidView(mine);
   let session = await openSessionFor(table);
+  if (session?.status === 'paid') session = undefined;
   const mode = tableMode(session);
   const pay = razorpayConfigured(mode) ? 'razorpay' : mode === 'mock' ? 'simulate' : 'none';
   // Mock: the "kitchen" accepts a round 5 s after it was sent. Done on read,
@@ -376,7 +395,8 @@ export async function confirmPayment(input: { table: string; orderId: string; pa
     throw new OrderError('We could not confirm that payment. If money was taken, show this screen to our staff.', 400);
   }
   await markPaid(input.orderId, input.paymentId);
-  return viewFor(input.table);
+  const paid = (await allSessions()).find(s => s.payments?.some(p => p.orderId === input.orderId));
+  return paid && paidInApp(paid) ? paidView(paid) : viewFor(input.table);
 }
 
 /** Test mode without Razorpay keys: pretend the guest paid their share. */
@@ -392,7 +412,8 @@ export async function simulatePayment(table: string, amountPaise?: number, guest
     if (s) (s.payments ??= []).push({ orderId, amount: start.amount, status: 'created', guestId });
   });
   await markPaid(orderId, `SIMPAY${Date.now()}`);
-  return viewFor(table);
+  const paid = (await allSessions()).find(s => s.id === session?.id);
+  return paid && paidInApp(paid) ? paidView(paid) : viewFor(table);
 }
 
 /**

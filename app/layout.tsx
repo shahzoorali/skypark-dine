@@ -4,6 +4,7 @@ import { GuestProvider } from '@/components/Guest';
 import { RadioBar } from '@/components/Radio';
 import { NavProgress } from '@/components/NavProgress';
 import { RoomTurn } from '@/components/RoomTurn';
+import { VisitGuard } from '@/components/VisitGuard';
 import { Suspense } from 'react';
 
 export const metadata: Metadata = {
@@ -23,6 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" style={{ viewTransitionName: 'root' }}>
       <body>
         <Suspense fallback={null}><NavProgress /></Suspense>
+        <Suspense fallback={null}><VisitGuard /></Suspense>
         <RoomTurn />
         <RadioBar />
         <GuestProvider>{children}</GuestProvider>

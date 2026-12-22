@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { FoodIcon } from '@/components/FoodIcons';
 import { addLinesToCart } from '@/components/Ordering';
+import { clearPastOrders } from '@/lib/visit';
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
 type Consent = 'yes' | 'no' | 'unset';
@@ -125,6 +126,7 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
     },
     async forget() {
       await fetch('/api/guest', { method: 'DELETE' });
+      clearPastOrders();
       await post({ consent: 'no' });
       await load();
     },

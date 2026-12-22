@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { SessionView } from '@/lib/orders/types';
 import { FoodIcon } from '@/components/FoodIcons';
-import { RateDishes } from '@/components/Guest';
 import { JoinBeforePayHint } from '@/components/Loyalty';
+import { currentVisit, finishVisit, rememberVisit, visitEnded } from '@/lib/visit';
 import { business, fullAddress } from '@/config/business';
 
 /* ── Cart: one per table, kept in localStorage so a reload keeps it ── */
@@ -88,6 +88,21 @@ const viewListeners = new Set<() => void>();
 let inflight: Promise<void> | null = null;
 
 function publish(next: SessionView) {
+  if (next.table && visitEnded(next.table)) return; // a late reply after leaving
+  const s = next.session;
+  if (next.table && (s?.status === 'paid' || s?.status === 'closed')) {
+    // Paid in the app, or settled at the counter: keep the bill on this phone, leave the table, open /thanks.
+    disconnect();
+    socketTable = '';
+    setNotice('');
+    clearCart(next.table);
+    try { localStorage.removeItem(KEY_STORE + next.table); } catch { /* private mode */ }
+    view = null;
+    finishVisit(next.table, s, next.mode === 'mock');
+    viewListeners.forEach(l => l());
+    return;
+  }
+  if (next.table && s?.kots.length) rememberVisit(next.table, s.openedAt);
   view = next;
   viewListeners.forEach(l => l());
   if (next.table && next.enabled && next.live) connect(next.table, next.live);
@@ -135,7 +150,6 @@ function describeChange(before: SessionView | null, after: SessionView): string 
   const was = before && before.table === after.table && before.session?.openedAt === after.session?.openedAt ? before.session : undefined;
   const now = after.session;
   if (!now) return '';
-  if (now.status === 'paid' && was?.status !== 'paid') return 'Bill paid — thank you!';
   if (now.status === 'billed' && was?.status !== 'billed') return 'Your bill is ready';
   if (now.status === 'bill_requested' && was?.status !== 'bill_requested') return 'Bill requested — no more app orders';
   const added = now.kots.length - (was?.kots.length ?? 0);
@@ -151,9 +165,11 @@ function describeChange(before: SessionView | null, after: SessionView): string 
 function refresh(table: string, fromLive = false): Promise<void> {
   // A live notice during a read still gets its own read (and its highlight).
   if (inflight && viewTable === table) return fromLive ? inflight.then(() => refresh(table, true)) : inflight;
+  if (visitEnded(table)) return Promise.resolve();
   viewTable = table;
   const k = tableCode(table);
-  inflight = fetch(`/api/orders?table=${encodeURIComponent(table)}${k ? `&k=${k}` : ''}`, { cache: 'no-store' })
+  const v = currentVisit(table);
+  inflight = fetch(`/api/orders?table=${encodeURIComponent(table)}${k ? `&k=${k}` : ''}${v ? `&v=${encodeURIComponent(v)}` : ''}`, { cache: 'no-store' })
     .then(r => r.json())
     .then((next: SessionView) => {
       const change = fromLive ? describeChange(view, next) : '';
@@ -369,7 +385,7 @@ export function OrderBar({ table }: { table?: string }) {
   const s = session.session;
   const live = kots.filter(k => k.status !== 'cancelled' && k.status !== 'rejected' && k.status !== 'failed');
   const ordered = live.flatMap(k => k.items).reduce((n, i) => n + i.price * i.quantity, 0);
-  const canOrder = !s || s.status === 'open' || s.status === 'paid';
+  const canOrder = !s || s.status === 'open';
 
   async function send() {
     setBusy(true);
@@ -519,7 +535,7 @@ export function OrderBar({ table }: { table?: string }) {
         ) : (
           <>
             <span className="orderbar__label">
-              {s?.status === 'paid' ? 'Bill paid — thank you!' : s?.status === 'billed' ? 'Your bill is ready — pay now' : s?.status === 'bill_requested' ? 'Bill requested' : `Table ${table} · ${live.length} order${live.length === 1 ? '' : 's'}`}
+              {s?.status === 'billed' ? 'Your bill is ready — pay now' : s?.status === 'bill_requested' ? 'Bill requested' : `Table ${table} · ${live.length} order${live.length === 1 ? '' : 's'}`}
             </span>
             <span className="orderbar__total">{pending ? 'Updating…' : 'View'}</span>
           </>
@@ -668,14 +684,6 @@ export function OrderBar({ table }: { table?: string }) {
                     const leftPaise = Math.max(0, totalPaise - paidPaise);
                     const sharePaise = SPLIT_BILLS && split > 1 ? Math.min(leftPaise, Math.ceil(totalPaise / split)) : leftPaise;
                     const paidCount = (s.payments ?? []).filter(p => p.status === 'paid').length;
-                    if (s.status === 'paid') {
-                      return (
-                        <>
-                          <p className="bill__paid" role="status">✓ Paid {rupees(paidPaise / 100)}{paidCount > 1 ? ` in ${paidCount} payments` : ''} — thank you! You’re all set.</p>
-                          <RateDishes refresh />
-                        </>
-                      );
-                    }
                     if (session.pay === 'none') {
                       return <p className="order__fine">Pay at the counter or ask your server for the card machine.</p>;
                     }
@@ -718,7 +726,7 @@ export function OrderBar({ table }: { table?: string }) {
 }
 
 /** The itemised bill, in our look (PetPooja's PDF is plain); prints on its own. */
-function Receipt({ table, bill, items }: { table: string; bill: NonNullable<NonNullable<SessionView['session']>['bill']>; items: { name: string; quantity: number; price: number }[] }) {
+export function Receipt({ table, bill, items }: { table: string; bill: NonNullable<NonNullable<SessionView['session']>['bill']>; items: { name: string; quantity: number; price: number }[] }) {
   const rows = new Map<string, { name: string; quantity: number; price: number }>();
   for (const i of items) {
     const key = `${i.name}|${i.price}`;
