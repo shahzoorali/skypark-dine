@@ -1328,6 +1328,13 @@ a.card:active { transform: scale(0.985); }
 .bill dl div { display: flex; justify-content: space-between; }
 .bill dd { margin: 0; }
 .bill__total { padding-top: 8px; border-top: 1px solid rgba(245,240,232,.14); font-weight: 800; font-size: 18px; }
+.paycheck { display: flex; align-items: flex-start; gap: 12px; margin: var(--space-3) 0; padding: 14px 16px; border-radius: 14px; background: rgba(242,107,29,.1); border: 1px solid rgba(242,107,29,.35); color: var(--fg-on-inverse); font-size: 14px; line-height: 1.45; }
+.paycheck p { margin: 0; }
+.paycheck strong { display: block; font-size: 16px; }
+.paycheck .order__billbtn { margin-top: 10px; min-height: 44px; }
+.paycheck__spin { flex: none; width: 20px; height: 20px; margin-top: 2px; border-radius: 50%; border: 3px solid rgba(245,240,232,.25); border-top-color: var(--skypark-orange); animation: paycheck-spin .9s linear infinite; }
+@keyframes paycheck-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .paycheck__spin { animation-duration: 3s; } }
 .bill__progress { margin: 0 0 var(--space-3); color: var(--fg-on-inverse); font-size: 14px; }
 .split { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: var(--space-3); color: var(--fg-on-inverse); font-size: 14px; }
 .split .qty { position: static; box-shadow: none; }
@@ -1420,6 +1427,7 @@ a.card:active { transform: scale(0.985); }
 }
 .rate button[aria-pressed="true"] { opacity: 1; filter: none; background: rgba(243, 112, 33, .22); }
 .lasttime__again { margin-top: 10px; }
+.ratedishes .order__fine { margin-inline: var(--space-4); }
 .ratedishes .lasttime__item { background: rgba(0,0,0,.25); }
 /* Photo category pictures fill more of the tile than line icons. */
 .tile__icon.cat-photo { width: 86px; height: 86px; object-fit: contain; }
@@ -2032,7 +2040,7 @@ html:not([data-turn])::view-transition-old(*) { display: none; }
 
 /* ── Thank-you page and past orders ── */
 .thankspage { padding: 28px var(--space-4) 120px; text-align: center; }
-.thanks { display: grid; justify-items: center; gap: 10px; margin-top: 36px; }
+.thanks { display: grid; grid-template-columns: minmax(0, 1fr); /* the rating row scrolls inside, never widens the page */ justify-items: center; gap: 10px; margin-top: 36px; }
 .thanks > .receipt, .thanks > .ratedishes { width: 100%; text-align: left; }
 .thanks__tick { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; background: #7fd18b; color: #14301a; }
 .thanks__title { margin: 8px 0 0; font-family: var(--font-display); font-weight: 900; font-size: 34px; color: var(--fg-on-inverse); }

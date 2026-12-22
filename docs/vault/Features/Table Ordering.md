@@ -6,7 +6,7 @@ Guest orders from the table; rounds go to the kitchen as KOTs; guest asks for th
 - **Routes**: `/api/orders` (GET view, POST round), `/api/orders/bill`, `/api/orders/close`, PetPooja callback `/api/petpooja/cb/[secret]/[event]` (secret = `PETPOOJA_CALLBACK_SECRET`).
 - **ORDERING_MODE**: `off` (menu only) · `mock` (whole flow, KOTs auto-accepted, nothing reaches PetPooja) · `live` (real till). **Production is `mock`** — see [[Ordering Stays in Mock Mode]].
 - **PetPooja DineIn (new flow)**: base `https://ordgendineincb.petpooja.com` (`save_order`, `request_bill`, `bill_settlement`), outlet m5odcjr4, platform 368084 "Sky Park DineIn API". **No sandbox**: live tests print in the real kitchen. Custom payment types unsupported. The callback path PetPooja actually calls is **unverified**.
-- Table number comes from the QR URL (`?table=`); flags in `config/flags.ts` / `NEXT_PUBLIC_ENABLE_*`.
+- Table number comes from the QR URL (`?table=`); it always shows in the menu header.
 - Each round is also recorded on the guest's profile when they consented ([[Taste and Recommendations]]).
 - Demo-only: clear table, simulated payment.
 
@@ -73,3 +73,8 @@ Guest orders from the table; rounds go to the kitchen as KOTs; guest asks for th
 ## Live sync was never on in production (found 22 Dec 2026)
 - `amplify.yml` copies only whitelisted env names into `.env.production`; `LIVE_EVENTS_` and `TABLE_KEY_` were missing, so the server had no AppSync settings or table-code secret. Phones got no `live` config and never heard about changes (a Table 15 bill reached the server but not the phone). Fixed by adding both prefixes. **Any new env var must be added to that grep too.**
 - Bills now keep PetPooja's item list (`bill.items`). The bill card lists items on the bill that no app round has as "Also on your bill, added by staff", and the receipt uses the till's items. PetPooja's bill callback includes till-added items even when no KOT callback came for them.
+
+## Waiting and coming back (23 Dec 2026)
+- "Bill requested" polls every 8 s in live mode, and after 20 s offers "Check again" and the counter.
+- The tab remembers its table (`skypark.table` in sessionStorage, 6 h, `lib/visit.ts`); `VisitGuard` puts `?table=` back on `/`, `/menu` and `/dish` after pages without it. Cleared when the bill is paid.
+- Order and bill replies now use the phone's table code, so the order bar stays once `TABLE_KEY_REQUIRED=1`.

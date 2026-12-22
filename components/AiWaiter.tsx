@@ -3,7 +3,7 @@
 import { outsideLinks } from '@/config/business';
 import Link from 'next/link';
 import { FoodIcon } from '@/components/FoodIcons';
-import { OrderBar } from '@/components/Ordering';
+import { OrderBar, useTableSession } from '@/components/Ordering';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 
 type Turn = { role: 'user' | 'assistant'; text: string; rating?: 1 | -1; reason?: string };
@@ -44,6 +44,7 @@ export function AiWaiter({
   dishName?: string;
   table?: string;
 }) {
+  const canOrder = Boolean(useTableSession(table)?.enabled);
   const [open, setOpen] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState('');
@@ -189,7 +190,7 @@ export function AiWaiter({
             <div className="chat__head">
               <div>
                 <h2 className="chat__title">Your AI waiter</h2>
-                <p className="chat__sub">Suggestions from today’s menu. To order, tell our staff.</p>
+                <p className="chat__sub">Suggestions from today’s menu. {canOrder ? 'Tap a dish name, then Add.' : 'To order, tell our staff.'}</p>
               </div>
               {memory === 'on' ? <Link className="chat__link" href="/memory">🧠 Memory</Link> : null}
               {turns.length ? (

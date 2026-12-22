@@ -8,6 +8,7 @@ import { FoodIcon } from '@/components/FoodIcons';
 
 export function MenuSections({
   categories,
+  searchIn = categories,
   source,
   arDemo,
   tableNo,
@@ -16,6 +17,8 @@ export function MenuSections({
   nav,
 }: {
   categories: MenuCategory[];
+  /** What a search covers; a section page passes the whole menu. This page's sections come first. */
+  searchIn?: MenuCategory[];
   source: Menu['source'];
   arDemo: boolean;
   tableNo?: string;
@@ -33,7 +36,7 @@ export function MenuSections({
   const q = query.trim().toLowerCase();
   const visibleCategories = useMemo(
     () =>
-      categories
+      (q ? [...categories, ...searchIn.filter(c => !categories.some(own => own.id === c.id))] : categories)
         .map(category => ({
           ...category,
           items: category.items
@@ -46,7 +49,7 @@ export function MenuSections({
           ),
         }))
         .filter(category => category.items.length > 0),
-    [categories, q, vegOnly],
+    [categories, searchIn, q, vegOnly],
   );
 
   const [activeId, setActiveId] = useState(categories[0]?.id ?? '');

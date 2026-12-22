@@ -35,6 +35,7 @@ export async function POST(request: Request) {
     checkTable(table, body?.k);
     const view = await placeOrder({
       table,
+      key: body?.k,
       lines: body?.lines as never,
       customer: typeof body?.customer === 'object' && body.customer ? (body.customer as { name?: string; mobile?: string }) : undefined,
     });

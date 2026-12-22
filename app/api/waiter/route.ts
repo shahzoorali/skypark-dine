@@ -3,6 +3,7 @@ import { bedrock } from '@/lib/bedrock';
 import { aiSettings } from '@/lib/aiSettings';
 import { getWaiterNotes, logExchange, validChatId, type ChatTurn } from '@/lib/chats';
 import { knownGuest, memoryState, type MemoryState } from '@/lib/memory';
+import { loadOrderingMode, orderingMode } from '@/lib/orderingMode';
 import { getMenu } from '@/lib/petpooja';
 import { findDish } from '@/lib/dish';
 import { WAITER_INSTRUCTIONS, menuForPrompt } from '@/lib/waiter';
@@ -65,6 +66,7 @@ export async function POST(request: Request) {
 
   const table = typeof body.table === 'string' ? body.table.slice(0, 10) : undefined;
   const menu = await getMenu({ tableNo: table });
+  await loadOrderingMode();
   const dish =
     typeof body.dishSlug === 'string' ? await findDish(body.dishSlug, table) : undefined;
 
@@ -96,6 +98,9 @@ export async function POST(request: Request) {
     guestNote,
     `Current time in Hyderabad: ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', hour: 'numeric', minute: '2-digit' })}.`,
     table ? `The guest is at table ${table}.` : null,
+    table && orderingMode() !== 'off'
+      ? 'To order, the guest taps Add on a dish in this app, then opens the order bar at the bottom and taps "Send to kitchen". Once the bill has been asked for, the staff add anything more.'
+      : 'To order, the guest tells the staff at the table.',
     dish ? `The guest is looking at the page for "${dish.item.name}" (${dish.category.name}).` : null,
   ].filter(Boolean).join('\n');
 

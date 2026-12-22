@@ -70,6 +70,23 @@ export async function createRazorpayOrder(input: {
   return { id: data.id, amount: data.amount ?? input.amountPaise, currency: data.currency ?? 'INR' };
 }
 
+export interface RazorpayPayment { id: string; status: 'created' | 'authorized' | 'captured' | 'refunded' | 'failed'; method?: string; created_at?: number }
+
+/** Every payment attempt on an order, straight from Razorpay. Throws if Razorpay can't be asked. */
+export async function orderPayments(orderId: string, mode?: OrderingMode): Promise<RazorpayPayment[]> {
+  const keys = activeKeys(mode);
+  const auth = Buffer.from(`${keys.id}:${keys.secret}`).toString('base64');
+  const response = await fetch(`https://api.razorpay.com/v1/orders/${encodeURIComponent(orderId)}/payments`, {
+    headers: { Authorization: `Basic ${auth}` },
+    cache: 'no-store',
+    signal: AbortSignal.timeout(8000),
+  });
+  const data = (await response.json().catch(() => null)) as { items?: RazorpayPayment[] } | null;
+  await dlog('razorpay', `order payments HTTP ${response.status}`, { orderId, statuses: data?.items?.map(p => p.status) });
+  if (!response.ok || !Array.isArray(data?.items)) throw new Error(`Razorpay order check failed: HTTP ${response.status}`);
+  return data.items;
+}
+
 function safeEqualHex(a: string, b: string): boolean {
   const x = Buffer.from(a);
   const y = Buffer.from(b);

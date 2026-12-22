@@ -43,12 +43,13 @@ export default async function CategoryPage({ params, searchParams }: Props) {
 
       <MenuSections
         categories={[category]}
+        searchIn={menu.categories}
         source={menu.source}
         arDemo={ar === 'demo'}
         tableNo={table}
         hideNav
         nav={
-          <nav className="catnav catnav--links" aria-label="Menu sections">
+          <nav key="sections" className="catnav catnav--links" aria-label="Menu sections">
             <CatNavScroll>
               {menu.categories.map(other => (
                 <Link

@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   try {
     checkTable(table, body?.k);
     const guestId = (await cookies()).get(GUEST_COOKIE)?.value;
-    return NextResponse.json({ live: liveConfigFor(table, body?.k), ...await simulatePayment(table, body?.amount === undefined ? undefined : Number(body.amount), guestId) });
+    return NextResponse.json({ live: liveConfigFor(table, body?.k), ...await simulatePayment(table, body?.amount === undefined ? undefined : Number(body.amount), guestId, body?.k) });
   } catch (error) {
     if (error instanceof OrderError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error('[payments]', error);

@@ -16,3 +16,11 @@
 - Checkout and webhook signatures are accepted from either set (a payment can finish just after the mode changes); each Razorpay mode has its own webhook and secret.
 - Health shows which set is in use, and warns if the webhook secret is under 32 characters.
 - Status 19 Dec: live keys and a live webhook secret (short — regenerate) are set at **app level** in Amplify; test keys not yet. Webhook URL in both Razorpay modes: `https://app.skyparkcafe.in/api/payments/webhook`, event `payment.captured` only.
+
+## Safe retries (23 Dec 2026)
+- Why: [[One Razorpay Order per Bill]].
+- `/api/payments/status` → `paymentState()`: `paid` / `processing` / `open` / `unknown`, asked of Razorpay. `open` also ends that phone's hold on the bill. A UPI payment still `created` counts as processing for 2 minutes.
+- Phone (`components/Ordering.tsx`): the payment is saved in localStorage (`skypark.paying`) before checkout opens. `checkPayment()` keeps asking after checkout closes, a dropped connection or a reload; there is no Pay button meanwhile. After 25 s it says to show staff.
+- Other phones see "Someone at your table is paying" (`SessionView.paying`), re-read every 8 s.
+- `markPaid` settles with PetPooja only for the payment that completes an open bill.
+- Not yet tried with real Razorpay checkout (test keys) or a UPI app.

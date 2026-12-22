@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   if (!table) return NextResponse.json({ error: 'Unknown table.' }, { status: 400 });
   try {
     checkTable(table, body?.k);
-    const view = await askForBill(table);
+    const view = await askForBill(table, body?.k);
     return NextResponse.json({ ...view, live: liveConfigFor(table, body?.k) });
   } catch (error) {
     if (error instanceof OrderError) return NextResponse.json({ error: error.message }, { status: error.status });

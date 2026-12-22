@@ -7,7 +7,8 @@ Names only — never write values in the vault. Amplify settings are split betwe
 | MENU_SOURCE, MENU_CACHE_TTL_MS, PETPOOJA_APP_KEY/APP_SECRET/ACCESS_TOKEN/REST_ID/DEFAULT_TABLE_NO | [[Menu and PetPooja]] | yes |
 | PETPOOJA_ORDER_BASE_URL, PETPOOJA_PLATFORM_ID/NAME, PETPOOJA_CALLBACK_SECRET, PETPOOJA_MENU_ENDPOINT | [[Table Ordering]] | yes (MENU_ENDPOINT local only) |
 | ORDERING_MODE | [[Table Ordering]] | yes (`mock`) |
-| NEXT_PUBLIC_ENABLE_ORDERING, NEXT_PUBLIC_ENABLE_TABLE_NUMBERS | flags | yes |
+| NEXT_PUBLIC_ENABLE_ORDERING | flag | yes |
+| NEXT_PUBLIC_ENABLE_TABLE_NUMBERS | not used since 23 Dec 2026 (table number always shows); can be removed | yes |
 | OWNER_PASSWORD, OWNER_SESSION_SECRET, ADMIN_EMAILS | [[Owner Dashboard]] | password yes; session secret not set; ADMIN_EMAILS **not set yet** (needed for Google admin sign-in) |
 | RAZORPAY_KEY_ID/KEY_SECRET/WEBHOOK_SECRET (live, used only when ORDERING_MODE=live) | [[Payments and Razorpay]] | yes, app level (19 Dec) |
 | RAZORPAY_TEST_KEY_ID/TEST_KEY_SECRET/TEST_WEBHOOK_SECRET (ordering off/mock) | [[Payments and Razorpay]] | yes, app level (19 Dec) |

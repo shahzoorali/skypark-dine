@@ -13,6 +13,9 @@ export function summary(s: TableSession) {
   const issues: string[] = [];
   const bad = s.kots.filter(k => k.status === 'rejected' || k.status === 'failed');
   if (bad.length) issues.push(`${bad.length} round${bad.length > 1 ? 's' : ''} ${bad.every(k => k.status === 'failed') ? 'failed' : 'rejected/failed'}`);
+  // Kept while money may need to go back to a guest (refunds are made in Razorpay).
+  if (s.bill && paid - s.bill.total >= 1) issues.push(`Overpaid by ₹${(paid - s.bill.total).toFixed(2)} — refund in Razorpay`);
+  else if (s.closedAt && s.payments?.some(p => p.status === 'paid' && p.paidAt && p.paidAt > s.closedAt!)) issues.push('Paid in the app after the till closed it — check for a double payment');
   if (s.settleError) issues.push('PetPooja not told it was paid');
   return {
     id: s.id, table: s.table, openedAt: s.openedAt, closedAt: s.closedAt, status: s.status, test: isTest(s),

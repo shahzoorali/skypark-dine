@@ -2,7 +2,7 @@ import { getMenu } from '@/lib/petpooja';
 import type { MenuItem } from '@/lib/menu';
 import { allSessions, openSessionFor, withSessions } from './store';
 import * as petpooja from './petpooja';
-import { checkoutSignatureValid, createRazorpayOrder, razorpayConfigured, razorpayKeyId } from '@/lib/payments/razorpay';
+import { checkoutSignatureValid, createRazorpayOrder, orderPayments, razorpayConfigured, razorpayKeyId } from '@/lib/payments/razorpay';
 import type { Bill, Kot, KotItem, OrderingMode, SessionView, TableSession } from './types';
 
 export type { SessionView } from './types';
@@ -43,11 +43,15 @@ export function cleanTable(table: unknown): string | undefined {
 
 function publicView(session?: TableSession): SessionView['session'] {
   if (!session) return undefined;
-  const { id: _id, petpoojaParentId: _p, ...rest } = session;
-  void _id; void _p;
+  const { id: _id, petpoojaParentId: _p, payLock: _l, ...rest } = session;
+  void _id; void _p; void _l;
   // Guest ids are cookie values: never show them to others at the table.
   return { ...rest, payments: rest.payments?.map(({ guestId: _g, ...p }) => (void _g, p)) };
 }
+
+/** Checkout closes itself after 5 minutes (client `timeout`), so a lock always outlives the payment window it guards. */
+const LOCK_MS = 6 * 60 * 1000;
+const activeLock = (s?: TableSession) => (s?.status === 'billed' && s.payLock && Date.parse(s.payLock.until) > Date.now() ? s.payLock : undefined);
 
 /** Throws unless the request carries this table's QR code (when codes are required). */
 export function checkTable(table: string, key: unknown): void {
@@ -88,7 +92,9 @@ export async function viewFor(table?: string, key?: unknown, visit?: string | nu
     }
     session = await openSessionFor(table);
   }
-  return { enabled: true, mode, table, pay, session: publicView(session), live: liveConfigFor(table, key) };
+  const lock = activeLock(session);
+  const paying = lock ? { by: lock.by, ms: Date.parse(lock.until) - Date.now() } : undefined;
+  return { enabled: true, mode, table, pay, session: publicView(session), paying, live: liveConfigFor(table, key) };
 }
 
 export interface CartLine { id: string; quantity: number; notes?: string }
@@ -124,6 +130,8 @@ export async function placeOrder(input: {
   lines: CartLine[];
   customer?: { name?: string; mobile?: string };
   guests?: number;
+  /** The table's QR code, so the reply is this phone's own view. */
+  key?: unknown;
 }): Promise<SessionView> {
   await loadOrderingMode();
   const appMode = orderingMode();
@@ -169,7 +177,7 @@ export async function placeOrder(input: {
     }
   }
   await updateKot(kot.id, update);
-  return viewFor(input.table);
+  return viewFor(input.table, input.key);
 }
 
 async function updateKot(kotId: string, update: Partial<Kot>, by: 'ours' | 'petpooja' = 'ours') {
@@ -185,7 +193,7 @@ async function updateKot(kotId: string, update: Partial<Kot>, by: 'ours' | 'petp
   });
 }
 
-export async function askForBill(table: string): Promise<SessionView> {
+export async function askForBill(table: string, key?: unknown): Promise<SessionView> {
   await loadOrderingMode();
   if (orderingMode() === 'off') throw new OrderError('Ordering from the table is not switched on yet.', 403);
   const session = await openSessionFor(table);
@@ -193,7 +201,7 @@ export async function askForBill(table: string): Promise<SessionView> {
   if (!session || !session.kots.some(k => k.status === 'accepted' || k.status === 'sent')) {
     throw new OrderError('There is nothing on this table’s bill yet.', 404);
   }
-  if (session.status !== 'open') return viewFor(table);
+  if (session.status !== 'open') return viewFor(table, key);
 
   if (mode === 'live') {
     try {
@@ -209,7 +217,7 @@ export async function askForBill(table: string): Promise<SessionView> {
     if (mode === 'mock') s.bill = mockBill(s);
     if (mode === 'mock') s.status = 'billed';
   });
-  return viewFor(table);
+  return viewFor(table, key);
 }
 
 /** Mock only: a bill as the POS would work it out, with 5% GST on food. */
@@ -334,6 +342,9 @@ export async function closeTable(table: string): Promise<void> {
 
 /* ── Paying the bill (in full, or split between people at the table) ── */
 
+/** The random id a phone sends when paying (tells phones at one table apart). */
+export const payerId = (v: unknown) => (typeof v === 'string' && /^[A-Za-z0-9-]{8,40}$/.test(v) ? v : '');
+
 const paise = (rupees: number) => Math.round(rupees * 100);
 
 /** Paise still owed on the bill, after payments that have gone through. */
@@ -348,8 +359,8 @@ export function remainingPaise(session: TableSession): number {
  * everything still owed. A share is capped at what is left, and a share that
  * would leave less than ₹1 behind takes the remainder too.
  */
-export async function startPayment(table: string, amountPaise?: number, guestId?: string): Promise<
-  { kind: 'razorpay'; keyId: string; orderId: string; amount: number; table: string } | { kind: 'simulate'; amount: number }
+export async function startPayment(table: string, amountPaise?: number, guestId?: string, payer = ''): Promise<
+  { kind: 'razorpay'; keyId: string; orderId: string; amount: number; table: string } | { kind: 'simulate'; amount: number } | { kind: 'paid'; view: SessionView }
 > {
   await loadOrderingMode();
   if (orderingMode() === 'off') throw new OrderError('Ordering from the table is not switched on yet.', 403);
@@ -369,6 +380,29 @@ export async function startPayment(table: string, amountPaise?: number, guestId?
     return { kind: 'simulate', amount };
   }
 
+  // An earlier attempt may have gone through without this phone hearing of it.
+  const earlier = await checkWithRazorpay(session);
+  if (earlier === 'paid') return { kind: 'paid', view: await finishedOr(session.id, table) };
+  if (earlier === 'processing') throw new OrderError('A payment for this bill is still going through. Please wait a moment.', 409);
+  if (earlier === 'unknown') throw new OrderError('We could not check your last payment. Please try again in a moment, or ask our staff.', 503);
+
+  // One phone pays at a time. Taken in the same safe write that checks it is free.
+  const reuse = await withSessions(sessions => {
+    const s = sessions.find(x => x.id === session.id);
+    if (!s?.bill || s.status !== 'billed') throw new OrderError('This bill is already paid or closed.', 409);
+    const lock = activeLock(s);
+    if (lock && lock.by !== payer) throw new OrderError('Someone at your table is paying this bill now.', 409);
+    if (remainingPaise(s) !== remaining) throw new OrderError('The bill has just changed. Please check it and try again.', 409);
+    s.payLock = { by: payer, until: new Date(Date.now() + LOCK_MS).toISOString() };
+    // Same Razorpay order for every try: Razorpay takes one successful payment
+    // per order and refunds a late second one, so a retry can't charge twice.
+    const open = s.payments?.findLast(p => p.status === 'created' && p.amount === amount && !p.orderId.startsWith('SIM'));
+    if (open) open.guestId = guestId;
+    return open?.orderId;
+  });
+  const keyId = razorpayKeyId(mode);
+  if (reuse) return { kind: 'razorpay', keyId, orderId: reuse, amount, table };
+
   const count = (session.payments ?? []).length + 1;
   let order;
   try {
@@ -380,31 +414,85 @@ export async function startPayment(table: string, amountPaise?: number, guestId?
     });
   } catch (error) {
     console.error('[payments] razorpay order failed', error);
+    await releaseLock(session.id, payer);
     throw new OrderError('Payments are not working just now. Please pay at the counter.', 502);
   }
   await withSessions(sessions => {
     const s = sessions.find(x => x.id === session.id);
     if (s) (s.payments ??= []).push({ orderId: order.id, amount, status: 'created', guestId });
   });
-  return { kind: 'razorpay', keyId: razorpayKeyId(mode), orderId: order.id, amount, table };
+  return { kind: 'razorpay', keyId, orderId: order.id, amount, table };
+}
+
+async function releaseLock(sessionId: string, payer: string) {
+  await withSessions(sessions => {
+    const s = sessions.find(x => x.id === sessionId);
+    if (s?.payLock?.by === payer) delete s.payLock;
+  });
+}
+
+/** The finished bill if this visit is paid, else the table as it is now. */
+async function finishedOr(sessionId: string, table: string, key?: unknown): Promise<SessionView> {
+  const s = (await allSessions()).find(x => x.id === sessionId);
+  return s && paidInApp(s) ? paidView(s) : viewFor(table, key);
+}
+
+export type PayState = 'paid' | 'processing' | 'open' | 'unknown';
+
+/** A UPI request waits in the guest's UPI app as "created"; after this long it counts as abandoned. */
+const UPI_WAIT_S = 120;
+
+/** Asks Razorpay about this visit's unfinished payments and records any that went through. */
+async function checkWithRazorpay(session: TableSession): Promise<PayState> {
+  let state: PayState = 'open';
+  for (const p of (session.payments ?? []).filter(p => p.status === 'created' && !p.orderId.startsWith('SIM'))) {
+    try {
+      const tries = await orderPayments(p.orderId, tableMode(session));
+      const done = tries.find(t => t.status === 'captured');
+      if (done) await markPaid(p.orderId, done.id);
+      else if (tries.some(t => t.status === 'authorized' || (t.status === 'created' && t.method === 'upi' && Date.now() / 1000 - (t.created_at ?? 0) < UPI_WAIT_S))) {
+        state = 'processing';
+      }
+    } catch (error) {
+      console.error('[payments] could not check order with Razorpay', p.orderId, error);
+      if (state === 'open') state = 'unknown';
+    }
+  }
+  const now = (await allSessions()).find(s => s.id === session.id);
+  return now && paidInApp(now) ? 'paid' : state;
+}
+
+/**
+ * Where a phone's payment stands, after its checkout closed or its connection
+ * dropped. If nothing is going through, its hold on the bill ends so others can pay.
+ */
+export async function paymentState(input: { table: string; key?: unknown; orderId?: string; payer?: string }): Promise<{ state: PayState; view: SessionView }> {
+  await loadOrderingMode();
+  const session = (input.orderId ? (await allSessions()).find(s => s.table === input.table && s.payments?.some(p => p.orderId === input.orderId)) : undefined)
+    ?? await openSessionFor(input.table);
+  if (!session) return { state: 'open', view: await viewFor(input.table, input.key) };
+  const state = await checkWithRazorpay(session);
+  if (state === 'open' && input.payer) await releaseLock(session.id, input.payer);
+  return { state, view: await finishedOr(session.id, input.table, input.key) };
 }
 
 /** Browser says Checkout succeeded: trust it only if Razorpay's signature checks out. */
-export async function confirmPayment(input: { table: string; orderId: string; paymentId: string; signature: string }): Promise<SessionView> {
+export async function confirmPayment(input: { table: string; key?: unknown; orderId: string; paymentId: string; signature: string }): Promise<SessionView> {
   if (!checkoutSignatureValid(input.orderId, input.paymentId, input.signature)) {
     throw new OrderError('We could not confirm that payment. If money was taken, show this screen to our staff.', 400);
   }
   await markPaid(input.orderId, input.paymentId);
   const paid = (await allSessions()).find(s => s.payments?.some(p => p.orderId === input.orderId));
-  return paid && paidInApp(paid) ? paidView(paid) : viewFor(input.table);
+  return paid && paidInApp(paid) ? paidView(paid) : viewFor(input.table, input.key);
 }
 
 /** Test mode without Razorpay keys: pretend the guest paid their share. */
-export async function simulatePayment(table: string, amountPaise?: number, guestId?: string): Promise<SessionView> {
+export async function simulatePayment(table: string, amountPaise?: number, guestId?: string, key?: unknown): Promise<SessionView> {
   await loadOrderingMode();
   const mode = tableMode(await openSessionFor(table));
   if (mode !== 'mock' || razorpayConfigured(mode)) throw new OrderError('Not available.', 404);
   const start = await startPayment(table, amountPaise);
+  if (start.kind !== 'simulate') throw new OrderError('Not available.', 404);
   const orderId = `SIM${Date.now()}`;
   const session = await openSessionFor(table);
   await withSessions(sessions => {
@@ -413,7 +501,7 @@ export async function simulatePayment(table: string, amountPaise?: number, guest
   });
   await markPaid(orderId, `SIMPAY${Date.now()}`);
   const paid = (await allSessions()).find(s => s.id === session?.id);
-  return paid && paidInApp(paid) ? paidView(paid) : viewFor(table);
+  return paid && paidInApp(paid) ? paidView(paid) : viewFor(table, key);
 }
 
 /**
@@ -429,7 +517,10 @@ export async function markPaid(razorpayOrderId: string, paymentId: string): Prom
     payment.status = 'paid';
     payment.paymentId = paymentId;
     payment.paidAt = new Date().toISOString();
-    const fullyPaid = remainingPaise(session) < 100;
+    delete session.payLock;
+    // Only the payment that completes an open bill settles it. One that lands on a
+    // bill already paid, or closed at the till, is kept and flagged in the admin.
+    const fullyPaid = remainingPaise(session) < 100 && session.status !== 'paid' && session.status !== 'closed';
     if (fullyPaid) session.status = 'paid';
     return { session: structuredClone(session), fullyPaid, payment: structuredClone(payment) };
   });

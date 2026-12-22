@@ -21,7 +21,7 @@ export function MenuHeader({ tableNo, cartCount = 0, onCartClick }: Props) {
         priority
       />
 
-      {flags.tableNumbers && tableNo ? (
+      {tableNo ? (
         <span className="chip">
           <PinIcon />
           Table {tableNo}

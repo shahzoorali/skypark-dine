@@ -75,6 +75,25 @@ export function rememberVisit(table: string, openedAt: string) {
   try { localStorage.setItem(VISIT, JSON.stringify({ table, openedAt })); } catch { /* private mode */ }
 }
 
+/* ── The table this tab is at: pages like the loyalty card have no ?table= ── */
+
+const ACTIVE = 'skypark.table';
+const ACTIVE_MS = 6 * 60 * 60 * 1000;
+
+export function rememberTable(table: string) {
+  try { sessionStorage.setItem(ACTIVE, JSON.stringify({ table, at: Date.now() })); } catch { /* private mode */ }
+}
+
+/** The table to come back to, until its bill is paid (or 6 hours pass). */
+export function activeTable(): string | undefined {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(ACTIVE) ?? 'null') as { table: string; at: number } | null;
+    return saved && Date.now() - saved.at < ACTIVE_MS && !visitEnded(saved.table) ? saved.table : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The bill is paid or settled: keep it as a past order and leave the table. */
 export function finishVisit(table: string, session: NonNullable<SessionView['session']>, test: boolean) {
   const paid = (session.payments ?? []).filter(p => p.status === 'paid');
@@ -98,6 +117,7 @@ export function finishVisit(table: string, session: NonNullable<SessionView['ses
   endedTable = table;
   try { sessionStorage.setItem(ENDED, JSON.stringify({ table, at: Date.now() })); } catch { /* private mode */ }
   try { localStorage.removeItem(VISIT); } catch { /* private mode */ }
+  try { sessionStorage.removeItem(ACTIVE); } catch { /* private mode */ }
   thanksDue = true;
   window.dispatchEvent(new Event(FINISHED));
 }

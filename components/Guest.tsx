@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { FoodIcon } from '@/components/FoodIcons';
-import { addLinesToCart } from '@/components/Ordering';
+import { addLinesToCart, useTableSession } from '@/components/Ordering';
 import { clearPastOrders } from '@/lib/visit';
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
@@ -185,6 +185,9 @@ export function FavouriteButton({ dishSlug, dishName }: { dishSlug: string; dish
 export function ForYou({ table }: { table?: string }) {
   const guest = useGuest();
   const recs = guest.recommendations;
+  // Not while they are still eating: a table with rounds on it rates after paying (/thanks).
+  const visit = useTableSession(table);
+  const rateNow = guest.toRate.length > 0 && (!table || (visit !== null && !visit.session?.kots.length));
   if (guest.consent !== 'yes' || !recs) return null;
 
   const rows: { title: string; items: RecCard[] }[] = [
@@ -192,14 +195,14 @@ export function ForYou({ table }: { table?: string }) {
     { title: 'Your usual', items: recs.usual },
     { title: 'Try something new', items: recs.tryNew },
   ].filter(row => row.items.length > 0);
-  if (rows.length === 0 && !guest.lastTime && !guest.toRate.length) return null;
+  if (rows.length === 0 && !guest.lastTime && !rateNow) return null;
 
   const href = (slug: string) => `/dish/${slug}${table ? `?table=${encodeURIComponent(table)}` : ''}`;
   return (
     <section className="foryou" aria-label="For you">
       <p className="foryou__hello">{guest.returning ? 'Welcome back!' : 'Picked for you'}</p>
       <LastTime table={table} />
-      {guest.toRate.length ? <RateDishes /> : null}
+      {rateNow ? <RateDishes /> : null}
       {rows.map(row => (
         <div key={row.title} className="foryou__row">
           <h2 className="foryou__title">{row.title}</h2>

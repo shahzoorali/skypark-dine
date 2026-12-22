@@ -79,7 +79,7 @@ export default async function HomePage({
                 </span>
                 <span className="tile__name">{tile.name}</span>
                 <span className="tile__meta">
-                  {tile.available ? `${tile.available} dishes` : 'Sold out today'}
+                  {tile.available ? `${tile.available} ${tile.available === 1 ? 'dish' : 'dishes'}` : 'Sold out today'}
                   {tile.timings ? ` · ${tile.timings}` : ''}
                 </span>
               </Link>

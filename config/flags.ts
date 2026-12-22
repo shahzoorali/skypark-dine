@@ -8,6 +8,4 @@
 export const flags = {
   /** Show Add buttons, cart bar and cart sheet. */
   ordering: process.env.NEXT_PUBLIC_ENABLE_ORDERING === 'true',
-  /** Read the table number from the QR URL and show the table chip. */
-  tableNumbers: process.env.NEXT_PUBLIC_ENABLE_TABLE_NUMBERS === 'true',
 } as const;

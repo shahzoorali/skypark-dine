@@ -96,6 +96,8 @@ function publish(next: SessionView) {
     socketTable = '';
     setNotice('');
     clearCart(next.table);
+    clearPending();
+    try { sessionStorage.removeItem(WHO); } catch { /* private mode */ }
     try { localStorage.removeItem(KEY_STORE + next.table); } catch { /* private mode */ }
     view = null;
     finishVisit(next.table, s, next.mode === 'mock');
@@ -128,6 +130,103 @@ function tableCode(table: string): string | undefined {
 /** Every order call says which table and carries its QR code. */
 function withCode<T extends object>(table: string, body: T): T & { table: string; k?: string } {
   return { ...body, table, k: tableCode(table) };
+}
+
+/** POSTs to an order or payment route. A dropped connection reads as one, not as "Failed to fetch". */
+class Dropped extends Error {}
+async function post<T>(url: string, table: string, body: object, fallback: string): Promise<T> {
+  let response: Response;
+  let data: T & { error?: string };
+  try {
+    response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(withCode(table, body)) });
+    data = await response.json();
+  } catch {
+    throw new Dropped('No connection. Please check your internet and try again.');
+  }
+  if (!response.ok) throw new Error(data.error ?? fallback);
+  return data;
+}
+
+/* ── A payment in progress on this phone ──
+   Saved before Razorpay opens, so a dropped connection, a reload or a trip to
+   the UPI app never loses it. While it is being checked there is no Pay button. */
+
+interface Pending { table: string; orderId: string; at: number; result?: Record<string, string> }
+type PayPhase = 'idle' | 'checking' | 'slow';
+
+const PENDING = 'skypark.paying';
+const PAYER = 'skypark.payer';
+const PENDING_MS = 30 * 60 * 1000;
+let payPhase: PayPhase = 'idle';
+let payNote = '';
+let checkRun = 0;
+let memPayer = '';
+const payListeners = new Set<() => void>();
+function setPay(phase: PayPhase, note = '') {
+  payPhase = phase;
+  payNote = note;
+  payListeners.forEach(l => l());
+}
+const onPay = (l: () => void) => { payListeners.add(l); return () => { payListeners.delete(l); }; };
+
+/** This phone's random id when paying, so the table's other phones know it isn't them. */
+function payerId(): string {
+  try {
+    memPayer ||= localStorage.getItem(PAYER) ?? '';
+    if (!memPayer) localStorage.setItem(PAYER, (memPayer = newPayer()));
+  } catch { memPayer ||= newPayer(); }
+  return memPayer;
+}
+const newPayer = () => `p-${Math.random().toString(36).slice(2, 12)}${Date.now().toString(36)}`;
+
+let memPending: Pending | null = null;
+function readPending(table: string): Pending | null {
+  let p = memPending;
+  try { p ??= JSON.parse(localStorage.getItem(PENDING) ?? 'null') as Pending | null; } catch { /* storage blocked */ }
+  return p && p.table === table && Date.now() - p.at < PENDING_MS ? p : null;
+}
+function savePending(p: Pending) {
+  memPending = p;
+  try { localStorage.setItem(PENDING, JSON.stringify(p)); } catch { /* private mode: kept until the page closes */ }
+}
+function clearPending() {
+  memPending = null;
+  checkRun++; // stops a check that is still running
+  try { localStorage.removeItem(PENDING); } catch { /* private mode */ }
+  if (payPhase !== 'idle' || payNote) setPay('idle');
+}
+
+/** Asks until the payment is known to have gone through, or not. */
+async function checkPayment(table: string) {
+  const run = ++checkRun;
+  const started = Date.now();
+  setPay('checking');
+  while (run === checkRun) {
+    const p = readPending(table);
+    if (!p) { setPay('idle'); return; }
+    try {
+      if (p.result) {
+        const next = await post<SessionView>('/api/payments/confirm', table, p.result, 'Could not confirm the payment.').catch(e => { if (e instanceof Dropped) throw e; return null; });
+        if (run !== checkRun) return;
+        // Signed by Razorpay and recorded: done, whether or not that was the whole bill.
+        if (next) { clearPending(); publish(next); return; }
+      }
+      const { state, view: now } = await post<{ state: string; view: SessionView }>('/api/payments/status', table, { orderId: p.orderId, payer: payerId() }, 'Could not check the payment.');
+      if (run !== checkRun) return;
+      if (state === 'paid') { clearPending(); publish(now); return; }
+      // Razorpay told this phone it was paid: "nothing yet" then only means not yet.
+      if (state === 'open' && !p.result) {
+        clearPending();
+        publish(now);
+        setPay('idle', 'Payment not completed. You can try again.');
+        return;
+      }
+    } catch { /* no connection, or a busy server: ask again */ }
+    if (run !== checkRun) return;
+    const waited = Date.now() - started;
+    if (waited > 25_000 && payPhase !== 'slow') setPay('slow');
+    await new Promise(r => setTimeout(r, waited < 30_000 ? 3000 : 8000));
+  }
 }
 
 /* ── What changed since the last look (shown on the bar for a moment) ── */
@@ -255,17 +354,21 @@ export function useTableSession(table?: string): SessionView | null {
     () => null,
   );
   useEffect(() => {
-    if (table) void refresh(table);
+    if (!table) return;
+    void refresh(table);
+    // A payment this phone started and never heard back about (reload, UPI app).
+    if (payPhase === 'idle' && !checkoutOpen && !visitEnded(table) && readPending(table)) void checkPayment(table);
   }, [table]);
   return table && current?.table === table ? current : null;
 }
 
 declare global {
   interface Window {
-    Razorpay?: new (options: Record<string, unknown>) => { open(): void; on(event: string, cb: (event: { error?: { description?: string } }) => void): void };
+    Razorpay?: new (options: Record<string, unknown>) => { open(): void };
   }
 }
 
+let checkoutOpen = false;
 let checkoutScript: Promise<void> | null = null;
 function loadCheckout(): Promise<void> {
   if (window.Razorpay) return Promise.resolve();
@@ -324,6 +427,22 @@ export function AddToCart({
   );
 }
 
+/* ── Name and mobile typed with the order: kept in this tab until the bill is paid ── */
+
+interface Who { name: string; mobile: string }
+const WHO = 'skypark.who';
+function readWho(): Who {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(WHO) ?? 'null') as Partial<Who> | null;
+    return { name: String(saved?.name ?? ''), mobile: String(saved?.mobile ?? '') };
+  } catch { // the server, or storage blocked
+    return { name: '', mobile: '' };
+  }
+}
+function saveWho(who: Who) {
+  try { sessionStorage.setItem(WHO, JSON.stringify(who)); } catch { /* private mode */ }
+}
+
 /* ── Bottom bar + order sheet ── */
 
 /** Splitting the bill between phones: off for now (the server still accepts part payments). */
@@ -344,8 +463,8 @@ export function OrderBar({ table }: { table?: string }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [name, setName] = useState('');
-  const [mobile, setMobile] = useState('');
+  const [{ name, mobile }, setWho] = useState(readWho);
+  const changeWho = (part: Partial<Who>) => { const next = { name, mobile, ...part }; setWho(next); saveWho(next); };
   const [split, setSplit] = useState(1);
   const [confirming, setConfirming] = useState(false);
   const [showBill, setShowBill] = useState(false);
@@ -364,6 +483,18 @@ export function OrderBar({ table }: { table?: string }) {
     return () => clearInterval(timer);
   }, [table, mock, pending]);
   const flash = useNotice();
+  const phase = useSyncExternalStore(onPay, () => payPhase, () => 'idle' as PayPhase);
+  const note = useSyncExternalStore(onPay, () => payNote, () => '');
+  const otherPaying = Boolean(session?.paying && session.paying.by !== payerId());
+
+  // Waiting on the till, or on another phone's payment: look again now and then,
+  // in case the live line is down. Only while waiting.
+  const waiting = !mock && session?.session?.status === 'bill_requested';
+  useEffect(() => {
+    if (!table || !(waiting || otherPaying)) return;
+    const timer = setInterval(() => { if (!document.hidden) void refresh(table); }, 8000);
+    return () => clearInterval(timer);
+  }, [table, waiting, otherPaying]);
 
   useEffect(() => {
     if (open) dialogRef.current?.showModal();
@@ -391,20 +522,18 @@ export function OrderBar({ table }: { table?: string }) {
     setBusy(true);
     setError('');
     try {
-      const response = await fetch('/api/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(withCode(table!, {
-          lines: lines.map(l => ({ id: l.id, quantity: l.quantity, notes: l.notes })),
-          customer: { name, mobile },
-        })),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? 'Could not send your order.');
-      publish(data as SessionView);
+      const data = await post<SessionView>('/api/orders', table!, {
+        lines: lines.map(l => ({ id: l.id, quantity: l.quantity, notes: l.notes })),
+        customer: { name, mobile },
+      }, 'Could not send your order.');
+      publish(data);
       clearCart(table!);
     } catch (e) {
-      setError((e as Error).message);
+      if (e instanceof Dropped) {
+        // It may have arrived: show what the table has before they send it twice.
+        void refresh(table!);
+        setError('The connection dropped. Check “Ordered at this table” below before sending again.');
+      } else setError((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -416,16 +545,10 @@ export function OrderBar({ table }: { table?: string }) {
     setBusy(true);
     setError('');
     try {
-      const response = await fetch('/api/orders/bill', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(withCode(table!, {})),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? 'Could not ask for the bill.');
-      publish(data as SessionView);
+      const data = await post<SessionView>('/api/orders/bill', table!, {}, 'Could not ask for the bill.');
+      publish(data);
       // The bill is ready straight away (test mode, or a fast till): go to payment.
-      payNow = (data as SessionView).session?.status === 'billed' && (data as SessionView).pay === 'razorpay';
+      payNow = data.session?.status === 'billed' && data.pay === 'razorpay';
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -437,34 +560,35 @@ export function OrderBar({ table }: { table?: string }) {
   async function pay(amount?: number) {
     setBusy(true);
     setError('');
+    setPay('idle');
     try {
-      const response = await fetch('/api/payments/start', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(withCode(table!, { amount })),
-      });
-      const start = await response.json();
-      if (!response.ok) throw new Error(start.error ?? 'Could not start the payment.');
+      type Start = { kind: 'razorpay'; keyId: string; orderId: string; amount: number } | { kind: 'simulate' } | { kind: 'paid'; view: SessionView };
+      const start = await post<Start>('/api/payments/start', table!, { amount, payer: payerId() }, 'Could not start the payment.');
 
+      if (start.kind === 'paid') {
+        publish(start.view); // an earlier try had gone through
+        return;
+      }
       if (start.kind === 'simulate') {
         // Test mode: the Pay button was the confirmation.
-        const done = await fetch('/api/payments/simulate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(withCode(table!, { amount })),
-        });
-        const data = await done.json();
-        if (!done.ok) throw new Error(data.error ?? 'Payment failed.');
-        publish(data as SessionView);
+        publish(await post<SessionView>('/api/payments/simulate', table!, { amount }, 'Payment failed.'));
         return;
       }
 
-      await loadCheckout();
+      const pending: Pending = { table: table!, orderId: start.orderId, at: Date.now() };
+      savePending(pending);
+      try {
+        await loadCheckout();
+      } catch (e) {
+        void checkPayment(table!); // nothing opened: lets go of the bill
+        throw e;
+      }
       // Razorpay opens its own window; a modal <dialog> sits in the top layer
       // above it, so step the sheet aside while paying and bring it back after.
       hideForCheckout.current = true;
+      checkoutOpen = true;
       dialogRef.current?.close();
-      await new Promise<void>((resolve, reject) => {
+      await new Promise<void>(resolve => {
         const checkout = new window.Razorpay!({
           key: start.keyId,
           order_id: start.orderId,
@@ -473,32 +597,23 @@ export function OrderBar({ table }: { table?: string }) {
           name: 'Skypark Cafe',
           description: `Table ${table} bill`,
           theme: { color: '#F26B1D' },
+          timeout: 300, // shorter than the server's hold on the bill
           prefill: { name: name || undefined, contact: mobile || undefined },
-          handler: async (result: Record<string, string>) => {
-            try {
-              const done = await fetch('/api/payments/confirm', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(withCode(table!, result)),
-              });
-              const data = await done.json();
-              if (!done.ok) throw new Error(data.error ?? 'Could not confirm the payment.');
-              publish(data as SessionView);
-              resolve();
-            } catch (e) {
-              reject(e);
-            }
+          handler: (result: Record<string, string>) => {
+            savePending({ ...pending, result });
+            resolve();
           },
           modal: { ondismiss: () => resolve() },
         });
-        checkout.on('payment.failed', (event: { error?: { description?: string } }) => {
-          setError(event.error?.description ?? 'The payment did not go through. You have not been charged.');
-        });
         checkout.open();
       });
+      checkoutOpen = false;
+      void checkPayment(table!);
     } catch (e) {
       setError((e as Error).message);
+      void refresh(table!); // e.g. someone else is paying, or the bill changed
     } finally {
+      checkoutOpen = false;
       setBusy(false);
       if (hideForCheckout.current) {
         hideForCheckout.current = false;
@@ -535,7 +650,7 @@ export function OrderBar({ table }: { table?: string }) {
         ) : (
           <>
             <span className="orderbar__label">
-              {s?.status === 'billed' ? 'Your bill is ready — pay now' : s?.status === 'bill_requested' ? 'Bill requested' : `Table ${table} · ${live.length} order${live.length === 1 ? '' : 's'}`}
+              {phase !== 'idle' ? 'Checking your payment…' : otherPaying ? 'Someone is paying the bill' : s?.status === 'billed' ? 'Your bill is ready — pay now' : s?.status === 'bill_requested' ? 'Bill requested' : `Table ${table} · ${live.length} order${live.length === 1 ? '' : 's'}`}
             </span>
             <span className="orderbar__total">{pending ? 'Updating…' : 'View'}</span>
           </>
@@ -547,7 +662,7 @@ export function OrderBar({ table }: { table?: string }) {
           ref={dialogRef}
           className="chat order"
           aria-labelledby="order-title"
-          onClose={close}
+          onClose={() => { if (!dialogRef.current?.open) close(); /* a late event from stepping aside for checkout */ }}
           onClick={event => { if (event.target === dialogRef.current) close(); }}
         >
           <div className="chat__sheet">
@@ -592,8 +707,8 @@ export function OrderBar({ table }: { table?: string }) {
 
                   {kots.length === 0 ? (
                     <div className="order__who">
-                      <input placeholder="Your name (optional)" autoComplete="name" maxLength={40} value={name} onChange={e => setName(e.target.value)} aria-label="Your name" />
-                      <input placeholder="Mobile (optional)" type="tel" autoComplete="tel-national" inputMode="numeric" maxLength={10} value={mobile} onChange={e => setMobile(e.target.value.replace(/\D/g, ''))} aria-label="Mobile number" />
+                      <input placeholder="Your name (optional)" autoComplete="name" maxLength={40} value={name} onChange={e => changeWho({ name: e.target.value })} aria-label="Your name" />
+                      <input placeholder="Mobile (optional)" type="tel" autoComplete="tel-national" inputMode="numeric" maxLength={10} value={mobile} onChange={e => changeWho({ mobile: e.target.value.replace(/\D/g, '') })} aria-label="Mobile number" />
                     </div>
                   ) : null}
 
@@ -647,7 +762,7 @@ export function OrderBar({ table }: { table?: string }) {
                 </section>
               ) : null}
 
-              {s?.status === 'bill_requested' ? <p className="order__fine">Bill requested — it will appear here in a moment.</p> : null}
+              {s?.status === 'bill_requested' ? <BillWait table={table} /> : null}
 
               {s?.bill ? (
                 <section className="bill">
@@ -684,6 +799,15 @@ export function OrderBar({ table }: { table?: string }) {
                     const leftPaise = Math.max(0, totalPaise - paidPaise);
                     const sharePaise = SPLIT_BILLS && split > 1 ? Math.min(leftPaise, Math.ceil(totalPaise / split)) : leftPaise;
                     const paidCount = (s.payments ?? []).filter(p => p.status === 'paid').length;
+                    if (phase !== 'idle') return <PayCheck slow={phase === 'slow'} table={table} amount={leftPaise / 100} />;
+                    if (otherPaying) {
+                      return (
+                        <div className="paycheck" role="status">
+                          <span className="paycheck__spin" aria-hidden="true" />
+                          <p><strong>Someone at your table is paying</strong>This updates when they finish.</p>
+                        </div>
+                      );
+                    }
                     if (session.pay === 'none') {
                       return <p className="order__fine">Pay at the counter or ask your server for the card machine.</p>;
                     }
@@ -704,6 +828,7 @@ export function OrderBar({ table }: { table?: string }) {
                           <span className="split__label">{split === 1 ? 'person' : `people · ${rupees(Math.ceil(totalPaise / split) / 100)} each`}</span>
                         </div> : null}
                         <JoinBeforePayHint />
+                        {note && !error ? <p className="order__error" role="alert">{note}</p> : null}
                         <button type="button" className="waiter__btn order__send" onClick={() => pay(sharePaise)} disabled={busy}>
                           {busy ? 'Opening payment…' : split > 1 && sharePaise < leftPaise ? `Pay my share · ${rupees(sharePaise / 100)}` : `Pay ${rupees(leftPaise / 100)}`}
                         </button>
@@ -722,6 +847,44 @@ export function OrderBar({ table }: { table?: string }) {
         </dialog>
       ) : null}
     </>
+  );
+}
+
+/** In place of the Pay button until the payment is known to have gone through, or not. */
+function PayCheck({ slow, table, amount }: { slow: boolean; table: string; amount: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { ref.current?.scrollIntoView({ block: 'nearest' }); }, [slow]);
+  return (
+    <div ref={ref} className="paycheck" role="status">
+      <span className="paycheck__spin" aria-hidden="true" />
+      <p>
+        <strong>{slow ? 'Still checking your payment' : 'Checking your payment'}</strong>
+        {slow ? `Please don’t pay again. Show this to our staff: Table ${table}, ${rupees(amount)}.` : 'Please don’t pay again.'}
+      </p>
+    </div>
+  );
+}
+
+/** Bill asked for, not here yet. After a while: what else the guest can do. */
+function BillWait({ table }: { table: string }) {
+  const [late, setLate] = useState(false);
+  const [checking, setChecking] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setLate(true), 20_000);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <div className="paycheck" role="status">
+      <span className="paycheck__spin" aria-hidden="true" />
+      <div>
+        <p><strong>{late ? 'Your bill is taking longer than usual' : 'Getting your bill'}</strong>{late ? `Pay at the counter if you like. Just say Table ${table}.` : 'It will show here in a moment.'}</p>
+        {late ? (
+          <button type="button" className="order__billbtn" disabled={checking} onClick={async () => { setChecking(true); await refresh(table); setChecking(false); }}>
+            {checking ? 'Checking…' : 'Check again'}
+          </button>
+        ) : null}
+      </div>
+    </div>
   );
 }
 

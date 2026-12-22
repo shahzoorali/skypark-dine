@@ -15,6 +15,8 @@ export interface TableSession {
   settled?: boolean;
   settleError?: string;
   closedAt?: string;
+  /** The phone paying right now: others wait until it finishes or this runs out. */
+  payLock?: { by: string; until: string };
   /** Ordering mode when the table opened; 'mock' tables never reached the kitchen. */
   mode?: OrderingMode;
 }
@@ -76,7 +78,9 @@ export interface SessionView {
   enabled: boolean;
   mode: OrderingMode;
   table?: string;
-  session?: Omit<TableSession, 'id' | 'petpoojaParentId'>;
+  session?: Omit<TableSession, 'id' | 'petpoojaParentId' | 'payLock'>;
+  /** A phone is paying now: which one (its random payer id) and for how much longer at most. */
+  paying?: { by: string; ms: number };
   /** How the bill can be paid in the app: 'razorpay', 'simulate' (test mode, no keys) or 'none'. */
   pay?: 'razorpay' | 'simulate' | 'none';
   /** Where this phone listens for live changes to the table (AppSync Events). */
