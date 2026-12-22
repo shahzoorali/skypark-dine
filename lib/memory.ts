@@ -1,6 +1,6 @@
 import { ConverseCommand } from '@aws-sdk/client-bedrock-runtime';
 import { randomUUID } from 'node:crypto';
-import { bedrock } from '@/lib/bedrock';
+import { bedrock, billedModel } from '@/lib/bedrock';
 import { aiSettings, takesTemperature } from '@/lib/aiSettings';
 import { giftThresholdPaise } from '@/config/loyalty';
 import { guestStore, type GuestMemory, type GuestProfile, type MemoryKind } from '@/lib/guests';
@@ -117,7 +117,7 @@ export async function learnFromChat(guestId: string, turns: { role: 'user' | 'as
   const chat = turns.slice(-6).map(t => `${t.role === 'user' ? 'GUEST' : 'WAITER'}: ${t.text}`).join('\n');
   const modelId = (await aiSettings()).memoryModel;
   const result = await bedrock().send(new ConverseCommand({
-    modelId,
+    modelId: billedModel(modelId),
     system: [{ text: LEARN_PROMPT }],
     messages: [{
       role: 'user',

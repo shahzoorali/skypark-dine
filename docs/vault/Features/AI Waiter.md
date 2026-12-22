@@ -3,6 +3,7 @@
 - **Code**: `app/api/waiter/route.ts`, `lib/waiter.ts` (instructions + menu text), `lib/bedrock.ts`, `lib/memory.ts`, UI `components/AiWaiter.tsx`.
 - **Model**: Kimi K3 on AWS Bedrock, Mumbai, via the India-only inference profile `in.moonshotai.kimi-k3` (on-demand model ID is rejected; needs a profile). `ConverseStream`, `reasoning_effort: low` (first word ~2.5 s instead of ~5 s). Kimi K3 **rejects `temperature`**.
 - **Auth**: AWS credentials only (Amplify compute role `skypark-dine-compute`; locally your AWS profile). Needs `bedrock:InvokeModel*` on the Kimi models and the `in.` profile — see [[Secrets and Env]].
+- **Billing**: every call goes through a tagged profile (`project = skypark`) via `billedModel()` in `lib/bedrock.ts`; settings and chat logs keep the plain model id. See [[AWS Resources]].
 - Env (all optional): `BOT_MODEL`, `BOT_EFFORT`, `MEMORY_MODEL`, `BEDROCK_REGION`.
 - Limits per server instance, per 10 minutes, set by owners on **/owner/ai** (doc `bot-settings`, logged): normally 20 questions per table (per IP address without a table), 200 per IP address (guests on the cafe Wi-Fi share one). Refused tries do not count (`lib/throttle.ts`, shared with `/api/orders`).
 
@@ -28,8 +29,11 @@
 
 ## AI settings (`/owner/ai`, admin phase 4)
 - `lib/aiSettings.ts`: doc `bot-settings` `{botModel, botEffort, memoryModel, waiterOff, updatedAt, updatedBy}`, cached 30 s per server; unset → `BOT_MODEL` / `BOT_EFFORT` / `MEMORY_MODEL`. Used by `/api/waiter`, `learnFromChat` and the health checks.
-- Allow-list only: Kimi K3 (`in.moonshotai.kimi-k3`), K3.1 (`in.moonshotai.kimi-k3.1`), K2.5 (`moonshotai.kimi-k2.5`). K2 Thinking left out: 4–9 s and not covered by the IAM policy (`moonshot.*`, not `moonshotai.*`).
-- **K3/K3.1 reject `temperature`** — `takesTemperature(id)` decides per model (memory pass).
+- Allow-list `MODELS` (13, all processed inside India): Kimi K3 (default), K3.1, K2.5 (memory default); Claude Haiku 5.5, Sonnet 5.6, Sonnet 5, Opus 5; GPT-5.6 Luna, Terra; gpt-oss 120B; DeepSeek V3.2; GLM 4.7; MiniMax M2.5. Tested 2026-12-23 with the real prompt and menu, all thinking levels, and the memory job.
+- **Per-model settings**: thinking level goes in `reasoning_effort` (Kimi and the open models), `output_config.effort` (Claude) or `reasoning.effort` (GPT-5.6); the wrong field is an error for Claude and GPT (`effortFields`). `takesTemperature(id)` says who accepts `temperature`. Claude caches the menu only with a cache point after it (`menuCachePoint`).
+- **To add a model**: test it, make a tagged profile, add it to `BILLED_AS` and `MODELS`, and allow it in the role policy ([[AWS Resources]]).
+- **Left out**: anything offered only as `global.` (GPT-6.x, Grok, Claude Opus 5.5/5.6, Sonnet 5.5, Nova 2...), because [[Privacy Page]] promises processing inside India; models that made up a price for a dish without one (Gemma, Ministral, Mistral Large, Qwen, DeepSeek V3.1, Nemotron, gpt-oss 20B, Claude Haiku 4.5, GLM 5 and 4.7 Flash); K2 Thinking and MiniMax M2 (slow, ~9 s).
+- **Kimi K3 retirement**: AWS email of 2026-12-19 says K3 ends **2027-01-30** in Singapore (ap-southeast-1). In Mumbai it was still ACTIVE with no end date on 2026-12-23. Recheck: `aws bedrock get-foundation-model --model-identifier moonshotai.kimi-k3 --region ap-south-1 --query modelDetails.modelLifecycle`. The suggested K3.1 Pro is not in Mumbai yet.
 - `POST /api/owner/ai`: `test` (manager+; real waiter prompt + menu + owner notes, not saved as a chat, 1 per 5 s per admin, 45 s timeout; returns first-word/total time and tokens incl. cached) and `save` (owner; logged as "changed AI settings" with old → new).
 - **Switch the waiter off**: `waiterOff` → `/api/waiter` returns 503 "The AI waiter is resting right now. Please ask our staff…"; health shows a warning.
 - Measured 19 Dec (cold coffee question, low): K3 first word 1.6 s, K3.1 1.7 s, K2.5 0.8 s. Bedrock caches the ~12.5k-token menu prompt.

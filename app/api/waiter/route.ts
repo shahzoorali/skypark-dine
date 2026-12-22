@@ -1,6 +1,6 @@
 import { ConverseStreamCommand, type Message } from '@aws-sdk/client-bedrock-runtime';
-import { bedrock } from '@/lib/bedrock';
-import { aiSettings } from '@/lib/aiSettings';
+import { bedrock, billedModel } from '@/lib/bedrock';
+import { aiSettings, effortFields, menuCachePoint } from '@/lib/aiSettings';
 import { getWaiterNotes, logExchange, validChatId, type ChatTurn } from '@/lib/chats';
 import { knownGuest, memoryState, type MemoryState } from '@/lib/memory';
 import { loadOrderingMode, orderingMode } from '@/lib/orderingMode';
@@ -124,17 +124,18 @@ export async function POST(request: Request) {
       let reply = '';
       try {
         const response = await bedrock().send(new ConverseStreamCommand({
-          modelId: ai.botModel,
+          modelId: billedModel(ai.botModel),
           system: [
             { text: WAITER_INSTRUCTIONS },
             ...(notes ? [{ text: `Notes from the cafe owner (follow them):\n${notes}` }] : []),
             { text: menuForPrompt(menu) },
+            ...menuCachePoint(ai.botModel),
             { text: context },
           ],
           messages,
           // Light thinking keeps the first words quick; the budget covers it and a short reply.
           inferenceConfig: { maxTokens: 2000 },
-          additionalModelRequestFields: { reasoning_effort: ai.botEffort },
+          additionalModelRequestFields: effortFields(ai.botModel, ai.botEffort),
         }), { abortSignal: abort.signal });
         for await (const event of response.stream ?? []) {
           const text = event.contentBlockDelta?.delta?.text;

@@ -3,8 +3,8 @@ import { loadOrderingMode, orderingMode } from '@/lib/orderingMode';
 import { ConverseCommand } from '@aws-sdk/client-bedrock-runtime';
 import { GetSMSSandboxAccountStatusCommand, SNSClient } from '@aws-sdk/client-sns';
 import { readDoc, updateDoc } from '@/lib/docStore';
-import { bedrock } from '@/lib/bedrock';
-import { aiSettings } from '@/lib/aiSettings';
+import { bedrock, billedModel } from '@/lib/bedrock';
+import { aiSettings, effortFields } from '@/lib/aiSettings';
 import { getMenu } from '@/lib/petpooja';
 import { googleConfigured } from '@/lib/googleAuth';
 import { bootstrapOwners } from '@/lib/owner/admins';
@@ -73,10 +73,10 @@ async function database() {
 
 async function model(modelId: string, effort: boolean) {
   const out = await bedrock().send(new ConverseCommand({
-    modelId,
+    modelId: billedModel(modelId),
     messages: [{ role: 'user', content: [{ text: 'Reply with the single word: ready' }] }],
     inferenceConfig: { maxTokens: 300 },
-    ...(effort ? { additionalModelRequestFields: { reasoning_effort: 'low' } } : {}),
+    ...(effort ? { additionalModelRequestFields: effortFields(modelId, 'low') } : {}),
   }));
   const tokens = out.usage ? ` · ${out.usage.inputTokens} in / ${out.usage.outputTokens} out tokens` : '';
   return { status: 'ok' as Status, detail: `${modelId} answered${tokens}` };

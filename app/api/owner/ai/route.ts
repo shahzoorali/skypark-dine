@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server';
 import { ConverseStreamCommand } from '@aws-sdk/client-bedrock-runtime';
 import { adminWith } from '@/lib/owner/auth';
 import { logAdmin } from '@/lib/owner/log';
-import { bedrock } from '@/lib/bedrock';
-import { EFFORTS, LIMITS, aiSettings, knownModel, limitOk, modelLabel, saveAiSettings, type AiChange, type Effort } from '@/lib/aiSettings';
+import { bedrock, billedModel } from '@/lib/bedrock';
+import { EFFORTS, LIMITS, aiSettings, effortFields, menuCachePoint, knownModel, limitOk, modelLabel, saveAiSettings, type AiChange, type Effort } from '@/lib/aiSettings';
 import { getMenu } from '@/lib/petpooja';
 import { WAITER_INSTRUCTIONS, menuForPrompt } from '@/lib/waiter';
 import { getWaiterNotes } from '@/lib/chats';
@@ -37,16 +37,17 @@ export async function POST(request: Request) {
     const abort = AbortSignal.timeout(45_000);
     try {
       const response = await bedrock().send(new ConverseStreamCommand({
-        modelId: body.model,
+        modelId: billedModel(body.model),
         system: [
           { text: WAITER_INSTRUCTIONS },
           ...(notes.text ? [{ text: `Notes from the cafe owner (follow them):\n${notes.text}` }] : []),
           { text: menuForPrompt(menu) },
+          ...menuCachePoint(body.model),
           { text: 'This is a test by the cafe team from the admin page. Answer as you would a guest who is not signed in.' },
         ],
         messages: [{ role: 'user', content: [{ text: question }] }],
         inferenceConfig: { maxTokens: 2000 },
-        additionalModelRequestFields: { reasoning_effort: body.effort },
+        additionalModelRequestFields: effortFields(body.model, body.effort),
       }), { abortSignal: abort });
       for await (const event of response.stream ?? []) {
         const text = event.contentBlockDelta?.delta?.text;

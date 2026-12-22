@@ -51,7 +51,7 @@ export default function PrivacyPage() {
           <li><strong>Google</strong>: only when you choose to sign in with Google.</li>
           <li><strong>Amazon Web Services</strong> (Mumbai region): hosts this app and stores the data above. AWS also sends our SMS codes.</li>
           <li><strong>WhatsApp</strong>: we check whether your number has WhatsApp, without messaging you.</li>
-          <li><strong>Amazon Web Services (Bedrock, Mumbai)</strong>: runs the AI waiter (Kimi by Moonshot AI) inside India. It receives your question, a short summary of your taste and, if you are signed in, your first name, diet, allergies and what the waiter remembers. Never your email or number. Requests are not used to train the model.</li>
+          <li><strong>Amazon Web Services (Bedrock, Mumbai)</strong>: runs the AI waiter inside India, on an AI model hosted by AWS (such as Kimi by Moonshot AI, or models from Anthropic or OpenAI). It receives your question, a short summary of your taste and, if you are signed in, your first name, diet, allergies and what the waiter remembers. Never your email or number. Requests are not used to train the model.</li>
         </ul>
 
         <h2>How long we keep it</h2>
