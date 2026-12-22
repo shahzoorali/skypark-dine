@@ -16,25 +16,27 @@ export const dynamic = 'force-dynamic';
 const MAX_TURNS = 20;
 const MAX_CHARS = 500;
 
-// Per-IP throttle (per instance). Each reply costs money; this stops a stuck
-// client or a casual flood, not a determined attacker.
+// Throttle (per instance). Each reply costs money; this stops a stuck client or
+// a casual flood, not a determined attacker. Everyone on the cafe Wi-Fi shares
+// one address, so the tight limit is per table (per address without a table).
 const hits = new Map<string, number[]>();
-const LIMIT = 20;
+const PER_TABLE = 20;
+const PER_ADDRESS = 200;
 const WINDOW_MS = 10 * 60 * 1000;
 
-function throttled(ip: string): boolean {
+function throttled(who: string, max: number): boolean {
   const now = Date.now();
-  const recent = (hits.get(ip) ?? []).filter(t => now - t < WINDOW_MS);
+  if (hits.size > 2000) for (const [k, at] of hits) if (now - at[at.length - 1] > WINDOW_MS) hits.delete(k);
+  const recent = (hits.get(who) ?? []).filter(t => now - t < WINDOW_MS);
   recent.push(now);
-  hits.set(ip, recent);
-  return recent.length > LIMIT;
+  hits.set(who, recent);
+  return recent.length > max;
 }
 
 export async function POST(request: Request) {
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'local';
-  if (throttled(ip)) {
-    return Response.json({ error: 'Let’s take a short break — try again in a few minutes.' }, { status: 429 });
-  }
+  const rest = () => Response.json({ error: 'Let’s take a short break — try again in a few minutes.' }, { status: 429 });
+  if (throttled(`ip:${ip}`, PER_ADDRESS)) return rest();
 
   const ai = await aiSettings();
   if (ai.waiterOff) {
@@ -65,6 +67,7 @@ export async function POST(request: Request) {
   }
 
   const table = typeof body.table === 'string' ? body.table.slice(0, 10) : undefined;
+  if (throttled(table ? `table:${table}` : `no-table:${ip}`, PER_TABLE)) return rest();
   const menu = await getMenu({ tableNo: table });
   await loadOrderingMode();
   const dish =
