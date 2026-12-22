@@ -3,6 +3,7 @@ import './globals.css';
 import { GuestProvider } from '@/components/Guest';
 import { RadioBar } from '@/components/Radio';
 import { NavProgress } from '@/components/NavProgress';
+import { RoomTurn } from '@/components/RoomTurn';
 import { Suspense } from 'react';
 
 export const metadata: Metadata = {
@@ -19,9 +20,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" style={{ viewTransitionName: 'root' }}>
       <body>
         <Suspense fallback={null}><NavProgress /></Suspense>
+        <RoomTurn />
         <RadioBar />
         <GuestProvider>{children}</GuestProvider>
       </body>

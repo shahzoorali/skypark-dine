@@ -566,15 +566,16 @@ body { font-family: var(--font-body); }
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 44px;
-  padding: 0 14px;
+  min-height: 52px;
+  padding: 0 16px;
   border-radius: var(--radius-pill);
-  background: rgba(245, 240, 232, 0.08);
-  border: 1px solid rgba(245, 240, 232, 0.12);
+  background: var(--skypark-cream); /* light on the dark page, so guests spot it */
+  border: 2px solid var(--skypark-orange);
   color: var(--fg-on-inverse-2);
 }
 
 .search:focus-within { box-shadow: var(--focus-ring); }
+.search input:focus-visible { box-shadow: none; } /* the bar itself shows the focus ring */
 
 .search input {
   flex: 1;
@@ -582,19 +583,21 @@ body { font-family: var(--font-body); }
   background: none;
   border: none;
   outline: none;
-  color: var(--fg-on-inverse);
+  color: #1f1f1f;
+  color-scheme: light;
   font: inherit;
-  font-size: 16px; /* 16px stops iOS zooming in on focus */
+  font-weight: 600;
+  font-size: 17px; /* 16px or more stops iOS zooming in on focus */
 }
 
-.search input::placeholder { color: rgba(245, 240, 232, 0.45); }
+.search input::placeholder { color: #5c554c; opacity: 1; }
 
 .vegtoggle {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 44px;
+  min-height: 52px;
   padding: 0 14px;
   border-radius: var(--radius-pill);
   border: 1px solid rgba(245, 240, 232, 0.12);
@@ -1994,3 +1997,36 @@ a.card:active { transform: scale(0.985); }
 .logs__line--debug { color: #79c0ff; }
 .bill__staff ul { list-style: none; margin: 4px 0 10px; padding: 0; }
 .bill__staff li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 14px; }
+
+/* ── Room turn: page transition (components/RoomTurn.tsx) ──
+   Two walls of a room meeting at a corner, after the "Room" effect in
+   Codrops' PageTransitions, rewritten for browser view transitions. */
+.roomturn { position: absolute; width: 1px; height: 1px; pointer-events: none; }
+.radio { view-transition-name: radio; }
+::view-transition { background: #141414; pointer-events: none; }
+::view-transition-group(root), ::view-transition-group(radio) { animation-duration: .6s; }
+::view-transition-group(radio) { z-index: 10; }
+::view-transition-image-pair(root) { perspective: 1200px; }
+::view-transition-old(root), ::view-transition-new(root) {
+  mix-blend-mode: normal; backface-visibility: hidden;
+  /* Longhands: the CSS build drops the timing of an `animation` with no name. */
+  animation-duration: .6s; animation-timing-function: cubic-bezier(.45, .05, .25, 1); animation-fill-mode: both;
+}
+::view-transition-old(root) { z-index: 1; }
+html[data-turn='forward']::view-transition-old(root) { transform-origin: 100% 50%; animation-name: room-out-left; }
+html[data-turn='forward']::view-transition-new(root) { transform-origin: 0% 50%; animation-name: room-in-right; }
+html[data-turn='back']::view-transition-old(root) { transform-origin: 0% 50%; animation-name: room-out-right; }
+html[data-turn='back']::view-transition-new(root) { transform-origin: 100% 50%; animation-name: room-in-left; }
+/* No tap to turn for (the page filling in after its placeholder, admin pages): just switch. */
+html:not([data-turn])::view-transition-group(*),
+html:not([data-turn])::view-transition-old(*),
+html:not([data-turn])::view-transition-new(*) { animation: none; }
+html:not([data-turn])::view-transition-old(*) { display: none; }
+@keyframes room-out-left { to { opacity: .3; transform: translateX(-100%) rotateY(90deg); } }
+@keyframes room-in-right { from { opacity: .3; transform: translateX(100%) rotateY(-90deg); } }
+@keyframes room-out-right { to { opacity: .3; transform: translateX(100%) rotateY(-90deg); } }
+@keyframes room-in-left { from { opacity: .3; transform: translateX(-100%) rotateY(90deg); } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  ::view-transition-old(*) { display: none; }
+}

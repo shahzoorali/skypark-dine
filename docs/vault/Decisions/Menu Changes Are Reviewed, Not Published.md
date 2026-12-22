@@ -1,5 +1,7 @@
 # Menu changes are reviewed, not published
 
+> **Superseded 21 Dec 2026:** the owner asked for no automatic fetching. Guests now see the copy saved by the last **Fetch from PetPooja now**; see [[Menu and PetPooja]].
+
 **Date:** 2026-12-19 · **Status:** accepted
 
 **Context:** The admin plan proposed "sync from PetPooja → show diff → publish", with guests served a published snapshot. But the app already fetches PetPooja's menu every minute, and sold-out items depend on that freshness.

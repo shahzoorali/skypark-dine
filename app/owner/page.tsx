@@ -104,7 +104,7 @@ export default async function OwnerPage() {
               {d.menu.soldOut.map(x => <li key={x.name}><span>{x.name}</span><span className="owner__muted">{x.section}</span></li>)}
             </ul>
           ) : <p className="owner__fine">Everything is available.</p>}
-          <p className="owner__fine">Switch dishes on and off in PetPooja; guests see the change within about 2 minutes.</p>
+          <p className="owner__fine">Switch dishes on and off in PetPooja, then press <strong>Fetch from PetPooja now</strong> on the <Link href="/owner/menu">Menu page</Link>. Guests see the change only after that.</p>
         </section>
 
         <section className="owner__card">
