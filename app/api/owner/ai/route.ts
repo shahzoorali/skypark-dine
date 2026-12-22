@@ -3,7 +3,7 @@ import { ConverseStreamCommand } from '@aws-sdk/client-bedrock-runtime';
 import { adminWith } from '@/lib/owner/auth';
 import { logAdmin } from '@/lib/owner/log';
 import { bedrock, billedModel } from '@/lib/bedrock';
-import { EFFORTS, LIMITS, aiSettings, effortFields, menuCachePoint, knownModel, limitOk, modelLabel, saveAiSettings, type AiChange, type Effort } from '@/lib/aiSettings';
+import { EFFORTS, FIRST_WORD_MS, LIMITS, REPLY_TOKENS, aiSettings, effortFields, menuCachePoint, knownModel, limitOk, modelLabel, plainText, saveAiSettings, type AiChange, type Effort } from '@/lib/aiSettings';
 import { getMenu } from '@/lib/petpooja';
 import { WAITER_INSTRUCTIONS, menuForPrompt } from '@/lib/waiter';
 import { getWaiterNotes } from '@/lib/chats';
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
     let firstWordMs: number | undefined;
     let reply = '';
     let usage: { inputTokens?: number; outputTokens?: number; cacheReadInputTokens?: number; cacheWriteInputTokens?: number } | undefined;
-    const abort = AbortSignal.timeout(45_000);
+    const abort = AbortSignal.timeout(FIRST_WORD_MS);
     try {
       const response = await bedrock().send(new ConverseStreamCommand({
         modelId: billedModel(body.model),
@@ -46,17 +46,17 @@ export async function POST(request: Request) {
           { text: 'This is a test by the cafe team from the admin page. Answer as you would a guest who is not signed in.' },
         ],
         messages: [{ role: 'user', content: [{ text: question }] }],
-        inferenceConfig: { maxTokens: 2000 },
+        inferenceConfig: { maxTokens: REPLY_TOKENS },
         additionalModelRequestFields: effortFields(body.model, body.effort),
       }), { abortSignal: abort });
       for await (const event of response.stream ?? []) {
-        const text = event.contentBlockDelta?.delta?.text;
+        const text = plainText(event.contentBlockDelta?.delta?.text ?? '');
         if (text) { firstWordMs ??= Date.now() - started; reply += text; }
         if (event.metadata?.usage) usage = event.metadata.usage;
       }
     } catch (error) {
       const e = error as Error;
-      return NextResponse.json({ error: `${modelLabel(body.model)} failed: ${e.name === 'TimeoutError' ? 'no answer in 45 s' : e.message}`.slice(0, 300) }, { status: 502 });
+      return NextResponse.json({ error: `${modelLabel(body.model)} failed: ${e.name === 'TimeoutError' ? `no full answer in ${FIRST_WORD_MS / 1000} s` : e.message}`.slice(0, 300) }, { status: 502 });
     }
     return NextResponse.json({
       reply: reply.trim() || '(empty reply)', firstWordMs, totalMs: Date.now() - started,

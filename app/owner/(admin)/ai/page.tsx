@@ -18,7 +18,7 @@ export default async function AiPage() {
     <Page narrow title="AI waiter" sub={<>{s.updatedAt ? `Settings changed ${when(s.updatedAt)} by ${person(s.updatedBy)}. ` : ''}{canSave ? 'Changes reach guests within 30 seconds.' : 'You can edit the instructions and run tests. Only owners can change the rest.'}</>}>
       <WaiterSwitch off={s.waiterOff} canSave={canSave} />
       <Instructions initial={notes.text} changed={notes.updatedAt ? when(notes.updatedAt) : undefined} />
-      <TestWaiter model={current.botModel} label={models.find(m => m.id === current.botModel)?.label ?? current.botModel} effort={current.botEffort} />
+      <TestWaiter models={models} efforts={[...EFFORTS]} current={current} />
       <Limits current={{ perTable: s.perTable, perAddress: s.perAddress }} limits={LIMITS} canSave={canSave} />
       <Models models={models} efforts={[...EFFORTS]} current={current} canSave={canSave} />
     </Page>

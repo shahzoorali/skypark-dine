@@ -59,6 +59,12 @@ export function effortFields(id: string, effort: Effort): Record<string, string 
   const how = MODELS.find(m => m.id === id)?.effort ?? 'reasoning_effort';
   return how === 'reasoning_effort' ? { reasoning_effort: effort } : { [how]: { effort } };
 }
+/** Room for thinking plus a short reply: a big question on high can think for several thousand tokens. */
+export const REPLY_TOKENS = 8000;
+/** Give up when no word has come by now, before the hosting cuts the request off. */
+export const FIRST_WORD_MS = 25_000;
+/** The chat shows plain text; some models bold things anyway. */
+export const plainText = (text: string) => text.replace(/\*+/g, '');
 /** Goes right after the menu in the system prompt; empty for models that cache by themselves or not at all. */
 export const menuCachePoint = (id: string): { cachePoint: { type: 'default' } }[] =>
   MODELS.some(m => m.id === id && 'cachePoint' in m) ? [{ cachePoint: { type: 'default' } }] : [];

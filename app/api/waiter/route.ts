@@ -1,6 +1,6 @@
 import { ConverseStreamCommand, type Message } from '@aws-sdk/client-bedrock-runtime';
 import { bedrock, billedModel } from '@/lib/bedrock';
-import { aiSettings, effortFields, menuCachePoint } from '@/lib/aiSettings';
+import { FIRST_WORD_MS, REPLY_TOKENS, aiSettings, effortFields, menuCachePoint, plainText } from '@/lib/aiSettings';
 import { getWaiterNotes, logExchange, validChatId, type ChatTurn } from '@/lib/chats';
 import { knownGuest, memoryState, type MemoryState } from '@/lib/memory';
 import { loadOrderingMode, orderingMode } from '@/lib/orderingMode';
@@ -101,6 +101,7 @@ export async function POST(request: Request) {
   const started = Date.now();
   let firstWordMs: number | undefined;
   let failed = false;
+  let stuck = false; // thought too long and never got to an answer
   const notes = (await getWaiterNotes()).text;
 
   // Saved before the stream closes: Amplify doesn't run work after the response.
@@ -122,6 +123,7 @@ export async function POST(request: Request) {
   const body$ = new ReadableStream<Uint8Array>({
     async start(controller) {
       let reply = '';
+      const slow = setTimeout(() => { stuck = true; abort.abort(); }, FIRST_WORD_MS);
       try {
         const response = await bedrock().send(new ConverseStreamCommand({
           modelId: billedModel(ai.botModel),
@@ -133,28 +135,36 @@ export async function POST(request: Request) {
             { text: context },
           ],
           messages,
-          // Light thinking keeps the first words quick; the budget covers it and a short reply.
-          inferenceConfig: { maxTokens: 2000 },
+          inferenceConfig: { maxTokens: REPLY_TOKENS },
           additionalModelRequestFields: effortFields(ai.botModel, ai.botEffort),
         }), { abortSignal: abort.signal });
         for await (const event of response.stream ?? []) {
-          const text = event.contentBlockDelta?.delta?.text;
+          if (event.messageStop?.stopReason === 'max_tokens' && !reply.trim()) stuck = true;
+          let text = plainText(event.contentBlockDelta?.delta?.text ?? '');
+          if (!reply) text = text.trimStart();
           if (text) {
+            clearTimeout(slow);
             firstWordMs ??= Date.now() - started;
             reply += text;
             controller.enqueue(encoder.encode(text));
           }
         }
-        if (!reply.trim()) {
+        if (!reply.trim() && !stuck) {
           controller.enqueue(encoder.encode('Sorry, I can’t help with that. Can I suggest something from the menu instead?'));
         }
       } catch (error) {
-        if (!abort.signal.aborted) {
+        if (!abort.signal.aborted && !stuck) {
           failed = true;
           console.error('[waiter]', error);
           controller.enqueue(encoder.encode('\n\nSorry, I lost my train of thought. Please ask me again.'));
         }
       } finally {
+        clearTimeout(slow);
+        if (stuck && !reply.trim()) {
+          failed = true;
+          console.error('[waiter] no answer in time', ai.botModel, ai.botEffort);
+          try { controller.enqueue(encoder.encode('Sorry, that one is taking me too long. Could you ask it in smaller parts?')); } catch {}
+        }
         await saveExchange(reply);
         try { controller.close(); } catch {}
       }

@@ -2,8 +2,9 @@ import { BedrockRuntimeClient } from '@aws-sdk/client-bedrock-runtime';
 
 /**
  * AI models on AWS Bedrock, Mumbai. `in.` inference profiles keep requests
- * inside India, as the privacy page promises: never add a `global.` one. Credentials come from the Amplify compute role (locally: your AWS
- * profile), so there is no API key to manage.
+ * inside India, as the privacy page promises: never add a `global.` one.
+ * Credentials come from the Amplify compute role (locally: your AWS profile), so
+ * there is no API key to manage.
  */
 export const BOT_MODEL = process.env.BOT_MODEL || 'in.moonshotai.kimi-k3';
 /** Cheaper model for the silent "what did we learn" pass. */

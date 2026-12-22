@@ -40,19 +40,25 @@ export function Instructions({ initial, changed }: { initial: string; changed?: 
 }
 
 type Reply = { reply: string; firstWordMs?: number; totalMs: number; inputTokens?: number; outputTokens?: number };
-export function TestWaiter({ model, label, effort }: { model: string; label: string; effort: string }) {
+export function TestWaiter({ models, efforts, current }: { models: Model[]; efforts: string[]; current: Picked }) {
+  const [model, setModel] = useState(current.botModel);
+  const [effort, setEffort] = useState(current.botEffort);
   const [question, setQuestion] = useState('What would you recommend for a spicy vegetarian lunch?');
   const [got, setGot] = useState<Reply>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   return (
-    <Card title="Try it" side={`${label}, ${effort} thinking`}>
+    <Card title="Try it" side="Doesn’t change what guests get">
       <form className="a-form" onSubmit={async e => {
         e.preventDefault(); setBusy(true); setError(''); setGot(undefined);
         try { setGot(await post<Reply>(URL, { action: 'test', model, effort, question })); } catch (x) { setError((x as Error).message); }
         setBusy(false);
       }}>
-        <label className="a-field">Question<input className="a-in" value={question} maxLength={300} onChange={e => setQuestion(e.target.value)} /><span>Uses the real menu and your saved instructions. Not kept as a chat. Costs a fraction of a rupee.</span></label>
+        <div className="a-fields">
+          <label className="a-field">Model<select className="a-in" value={model} disabled={busy} onChange={e => { setModel(e.target.value); setGot(undefined); setError(''); }}>{models.map(m => <option key={m.id} value={m.id}>{m.label}{m.id === current.botModel ? ' (in use)' : ''}</option>)}</select></label>
+          <label className="a-field">Thinking<select className="a-in" value={effort} disabled={busy} onChange={e => { setEffort(e.target.value); setGot(undefined); setError(''); }}>{efforts.map(x => <option key={x} value={x}>{x[0].toUpperCase() + x.slice(1)}</option>)}</select></label>
+        </div>
+        <label className="a-field">Question<input className="a-in" value={question} maxLength={300} onChange={e => setQuestion(e.target.value)} /><span>Uses the real menu and your saved instructions. Not kept as a chat. Billed like a guest’s question.</span></label>
         <div><button className="a-btn" disabled={busy || !question.trim()}>{busy ? 'Asking…' : 'Ask'}</button></div>
         <div aria-live="polite">
           {error ? <div className="a-notice a-bad">{error}</div> : null}
