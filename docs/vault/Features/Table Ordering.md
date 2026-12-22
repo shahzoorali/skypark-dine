@@ -16,7 +16,7 @@ Guest orders from the table; rounds go to the kitchen as KOTs; guest asks for th
 ## Storage (since 2026-12-19, admin phase 6)
 - `withSessions` / `openSessionFor` / `allSessions` still use the shared doc `orders.json` (unchanged flow, one safe read-modify-write).
 - `archiveClosed()` moves tables **closed over 12 h ago** to `order/<id>` (record written first, then removed from the shared doc — never lost; at most every 10 min per server). The 12 h lets late till callbacks and Razorpay webhooks still find the table. Runs from the admin Overview and Orders pages (Amplify runs nothing after a response). No manual migration: old closed tables move on the first run.
-- `everySession()` = shared doc + `order/` (a Scan; admin and stats only). `sessionById()` checks both. The live tables page uses only the shared doc (polled every 30 s).
+- `everySession()` = shared doc + `order/` (a Scan; admin and stats only). `sessionById()` checks both. The live tables page uses only the shared doc (polled every 10 s).
 - New tables record `mode` (`mock`/`live`); older ones are detected as test by `MOCK…` KOT ids, `MOCK-` invoices or `SIM…` payments (`lib/owner/orders.ts` `isTest`).
 
 ## Admin orders (`/owner/orders`, manager)
@@ -27,7 +27,7 @@ Guest orders from the table; rounds go to the kitchen as KOTs; guest asks for th
 - Audit fixes (19 Dec): `archiveClosed` removes a table from the shared doc only if it is unchanged since it was copied (a late update waits for the next run); `sessionById` checks the archived record's id (archive keys strip odd characters); "Forget guest" (`guestStore.remove`) also unlinks their guest id from table payments (`forgetGuestInOrders`), so orders keep the money but not the person.
 
 ## Ordering mode switch (2026-12-19)
-- Owners switch off / mock (shown as "Test") / live on **/owner/mode** (`app/owner/mode/page.tsx`, `components/OwnerMode.tsx`, `app/api/owner/mode/route.ts`). Managers see it read-only. Every switch is in the admin log.
+- Owners switch off / mock (shown as "Test") / live on **/owner/mode** (`app/owner/(admin)/mode/page.tsx`, `components/admin/Ordering.tsx`, `app/api/owner/mode/route.ts`). Managers see it read-only. Every switch is in the admin log.
 - Stored in doc `ordering-mode` (`lib/orderingMode.ts`); if never switched there, `ORDERING_MODE` in Amplify decides. Cached 15 s per server, so all servers follow within ~15 s.
 - `orderingMode()` is sync; entry points (`viewFor`, `placeOrder`, `askForBill`, `startPayment`, `simulatePayment`, `markPaid`, loyalty route, close route, stats, health, orders page) call `await loadOrderingMode()` first.
 - Going live needs typed `LIVE` and `liveBlockers()` empty: live Razorpay key/secret/webhook secret, PETPOOJA_ORDER_BASE_URL / REST_ID / PLATFORM_ID.

@@ -5,6 +5,8 @@ import { guestStore } from '@/lib/guests';
 import { reviews, type Review } from '@/lib/reviews';
 import { loadOrderingMode, orderingMode } from '@/lib/orders';
 import type { TableSession } from '@/lib/orders/types';
+import { allChats, chatStats } from '@/lib/chats';
+import { isTest, summary } from '@/lib/owner/orders';
 
 /** Start of "today" in IST, as a timestamp. The café runs on Hyderabad time. */
 function istDayStart(daysAgo = 0): number {
@@ -15,10 +17,31 @@ function istDayStart(daysAgo = 0): number {
 
 const liveKot = (status: string) => status === 'accepted' || status === 'sent';
 
+export interface LiveTable {
+  id: string;
+  table: string;
+  openedAt: string;
+  status: TableSession['status'];
+  test: boolean;
+  ordered: number;
+  waiting: number;
+  /** Rounds the kitchen never got. */
+  problems: number;
+  /** Open so long that it was probably never closed on the till. */
+  stale: boolean;
+  billTotal?: number;
+  paid: number;
+  rounds: { status: string; reason?: string; items: { name: string; quantity: number; notes?: string }[]; source: string; createdAt: string }[];
+}
+
 export interface DashboardData {
   mode: ReturnType<typeof orderingMode>;
+  /** Test tables left out of the figures (live), or true when the figures are test orders (test mode). */
+  testing: boolean;
   today: {
     revenue: number;
+    /** Paid by this time yesterday. */
+    revenueYesterday: number;
     payments: number;
     tablesServed: number;
     rounds: number;
@@ -27,19 +50,13 @@ export interface DashboardData {
     rejected: number;
   };
   week: { day: string; revenue: number; tables: number }[];
-  openTables: {
-    id: string;
-    table: string;
-    openedAt: string;
-    status: TableSession['status'];
-    ordered: number;
-    waiting: number;
-    billTotal?: number;
-    paid: number;
-    rounds: { status: string; items: string; source: string; createdAt: string }[];
-  }[];
+  openTables: LiveTable[];
+  /** Table visits in the last 7 days with a payment or kitchen problem. */
+  issues: { id: string; table: string; openedAt: string; text: string }[];
   topDishes: { name: string; quantity: number; revenue: number }[];
-  menu: { total: number; soldOut: { name: string; section: string }[] };
+  ai: ReturnType<typeof chatStats>;
+  /** Undefined when the menu could not be read. */
+  menu?: { total: number; soldOut: { name: string; section: string }[] };
   guests: {
     total: number;
     returning: number;
@@ -59,20 +76,56 @@ export interface DashboardData {
   };
 }
 
-/** `history: false` (live tables page, polled every 30 s) skips reading finished tables: open ones only. */
-export async function dashboardData({ history = true } = {}): Promise<DashboardData> {
+const STALE_MS = 8 * 60 * 60 * 1000;
+
+/** Tables that need someone come first: kitchen problems, bill requests, waiting rounds. */
+const urgency = (t: LiveTable) => (t.stale ? 5 : t.problems && t.status === 'open' ? 0 : t.status === 'bill_requested' ? 1 : t.waiting ? 2 : t.status === 'billed' ? 3 : 4);
+
+function toLive(sessions: TableSession[]): LiveTable[] {
+  return sessions
+    .filter(s => s.status !== 'closed')
+    .map(s => ({
+      id: s.id,
+      table: s.table,
+      openedAt: s.openedAt,
+      status: s.status,
+      test: isTest(s),
+      ordered: s.kots.filter(k => liveKot(k.status)).flatMap(k => k.items).reduce((n, i) => n + i.price * i.quantity, 0),
+      waiting: s.kots.filter(k => k.status === 'sent' || k.status === 'sending').length,
+      problems: s.kots.filter(k => k.status === 'rejected' || k.status === 'failed').length,
+      stale: Date.now() - Date.parse(s.kots.at(-1)?.createdAt ?? s.openedAt) > STALE_MS,
+      billTotal: s.bill?.total,
+      paid: (s.payments ?? []).filter(p => p.status === 'paid').reduce((n, p) => n + p.amount, 0) / 100,
+      rounds: s.kots.map(k => ({
+        status: k.status, reason: k.reason, source: k.source, createdAt: k.createdAt,
+        items: k.items.map(i => ({ name: i.name, quantity: i.quantity, notes: i.notes })),
+      })),
+    }))
+    .sort((a, b) => urgency(a) - urgency(b) || Number(a.table) - Number(b.table) || a.table.localeCompare(b.table));
+}
+
+/** Open tables only: one read, no menu or guests, so it keeps working when they don't. */
+export async function liveTables(): Promise<LiveTable[]> {
+  return toLive(await allSessions());
+}
+
+export async function dashboardData(): Promise<DashboardData> {
   await loadOrderingMode();
-  const [sessions, menu, profiles, allReviews] = await Promise.all([
-    history ? archiveClosed().catch(() => 0).then(() => everySession()) : allSessions(),
-    getMenu(),
+  const [everything, menu, profiles, allReviews, chats] = await Promise.all([
+    archiveClosed().catch(() => 0).then(() => everySession()),
+    getMenu().catch(() => undefined), // PetPooja down must not take the dashboard with it
     guestStore.all(),
     reviews.listAll(),
+    allChats(),
   ]);
+  // Test orders are not sales: they count only while ordering is in test mode.
+  const testing = orderingMode() === 'mock';
+  const sessions = testing ? everything : everything.filter(s => !isTest(s));
 
   const nameOf = new Map<string, string>();
   const soldOut: { name: string; section: string }[] = [];
   let total = 0;
-  for (const category of menu.categories) {
+  for (const category of menu?.categories ?? []) {
     for (const item of category.items) {
       total += 1;
       nameOf.set(slugify(item.name), item.name);
@@ -86,11 +139,12 @@ export async function dashboardData({ history = true } = {}): Promise<DashboardD
     sessions.flatMap(s => (s.payments ?? []).filter(p => p.status === 'paid' && p.paidAt && Date.parse(p.paidAt) >= from && Date.parse(p.paidAt) < to));
 
   const start = istDayStart();
-  const todaySessions = sessions.filter(s => Date.parse(s.openedAt) >= start);
   const todayPaid = paidIn(start, Infinity);
   const revenue = todayPaid.reduce((n, p) => n + p.amount, 0) / 100;
-  const billed = todaySessions.filter(s => s.bill);
-  const kotsToday = todaySessions.flatMap(s => s.kots);
+  // By when it happened, not when the table opened: a table can sit past midnight.
+  const billed = sessions.filter(s => s.bill && Date.parse(s.bill.receivedAt) >= start);
+  const isToday = (k: { createdAt: string }) => Date.parse(k.createdAt) >= start;
+  const kotsToday = sessions.flatMap(s => s.kots.filter(isToday));
 
   const dishes = new Map<string, { name: string; quantity: number; revenue: number }>();
   for (const kot of kotsToday.filter(k => liveKot(k.status))) {
@@ -113,25 +167,12 @@ export async function dashboardData({ history = true } = {}): Promise<DashboardD
     };
   });
 
-  const openTables = sessions
-    .filter(s => s.status !== 'closed')
-    .sort((a, b) => Number(a.table) - Number(b.table) || a.table.localeCompare(b.table))
-    .map(s => ({
-      id: s.id,
-      table: s.table,
-      openedAt: s.openedAt,
-      status: s.status,
-      ordered: s.kots.filter(k => liveKot(k.status)).flatMap(k => k.items).reduce((n, i) => n + i.price * i.quantity, 0),
-      waiting: s.kots.filter(k => k.status === 'sent' || k.status === 'sending').length,
-      billTotal: s.bill?.total,
-      paid: (s.payments ?? []).filter(p => p.status === 'paid').reduce((n, p) => n + p.amount, 0) / 100,
-      rounds: s.kots.map(k => ({
-        status: k.status,
-        source: k.source,
-        createdAt: k.createdAt,
-        items: k.items.map(i => `${i.quantity}× ${i.name}`).join(', '),
-      })),
-    }));
+  const issues = sessions
+    .filter(s => Date.parse(s.openedAt) > Date.now() - 7 * 86_400_000)
+    .map(s => summary(s))
+    .filter(r => r.issues.length && (r.status === 'closed' || r.status === 'paid'))
+    .sort((a, b) => b.openedAt.localeCompare(a.openedAt))
+    .map(r => ({ id: r.id, table: r.table, openedAt: r.openedAt, text: r.issues.join(' · ') }));
 
   // Guests
   const likes = new Map<string, number>();
@@ -147,19 +188,23 @@ export async function dashboardData({ history = true } = {}): Promise<DashboardD
 
   return {
     mode: orderingMode(),
+    testing,
     today: {
       revenue,
+      revenueYesterday: paidIn(start - 86_400_000, Date.now() - 86_400_000).reduce((n, p) => n + p.amount, 0) / 100,
       payments: todayPaid.length,
-      tablesServed: todaySessions.filter(s => s.kots.some(k => liveKot(k.status))).length,
+      tablesServed: sessions.filter(s => s.kots.some(k => isToday(k) && liveKot(k.status))).length,
       rounds: kotsToday.filter(k => liveKot(k.status)).length,
       itemsSold: [...dishes.values()].reduce((n, d) => n + d.quantity, 0),
       averageBill: billed.length ? Math.round(billed.reduce((n, s) => n + s.bill!.total, 0) / billed.length) : 0,
       rejected: kotsToday.filter(k => k.status === 'rejected' || k.status === 'failed').length,
     },
     week,
-    openTables,
+    openTables: toLive(everything),
+    issues,
+    ai: chatStats(chats.filter(c => Date.parse(c.updatedAt) > Date.now() - 7 * 86_400_000)),
     topDishes: [...dishes.values()].sort((a, b) => b.quantity - a.quantity).slice(0, 10),
-    menu: { total, soldOut },
+    menu: menu && { total, soldOut },
     guests: {
       total: profiles.length,
       returning: profiles.filter(p => p.visits > 1).length,
@@ -178,4 +223,11 @@ export async function dashboardData({ history = true } = {}): Promise<DashboardD
       count: approved.length,
     },
   };
+}
+
+/** Every review with its dish name, newest first. */
+export async function reviewList() {
+  const [all, menu] = await Promise.all([reviews.listAll(), getMenu().catch(() => undefined)]);
+  const names = new Map(menu?.categories.flatMap(c => c.items.map(i => [slugify(i.name), i.name] as const)) ?? []);
+  return all.map(r => ({ ...r, dishName: names.get(r.dishSlug) ?? r.dishSlug.replace(/-/g, ' ') }));
 }

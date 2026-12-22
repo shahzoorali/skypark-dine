@@ -7,7 +7,7 @@ Amplify writes the app server's output to CloudWatch log group `/aws/amplify/dwz
 - While on: live tail every 5 s, filters (errors, debug detail, PetPooja, payments, AI waiter), text search, last 5 min – 3 h, newest 500 lines. Lambda START/END/REPORT lines are hidden.
 - While on, `dlog()` also logs PetPooja requests and replies (`lib/orders/petpooja.ts`), PetPooja callback bodies, Razorpay order creation and webhooks. Secrets are hidden and phone numbers shortened (`redact()`).
 - Always logged (debug or not): one line per PetPooja callback (`petpooja callback <event> table=… order=… ok|rejected`, or `refused: wrong secret`), and Razorpay webhooks with a bad signature.
-- Code: `lib/owner/logs.ts` (CloudWatch read), `app/api/owner/logs`, `app/api/owner/debug`, `components/OwnerLogs.tsx`.
+- Code: `lib/owner/logs.ts` (CloudWatch read), `app/api/owner/logs`, `app/api/owner/debug`, `components/admin/Logs.tsx`.
 - Permission: inline policy **`read-app-logs`** on role `skypark-dine-compute` (`logs:FilterLogEvents` on that log group only), added 22 Dec 2026.
 
 ## Outside the admin

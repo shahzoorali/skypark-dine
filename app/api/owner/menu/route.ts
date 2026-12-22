@@ -18,8 +18,10 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as { action?: string };
 
   if (body.action === 'fetch' || body.action === 'review') {
-    if (body.action === 'fetch' && Date.now() - lastFetch < 10_000) return NextResponse.json({ error: 'Just fetched — wait a few seconds.' }, { status: 429 });
-    lastFetch = Date.now();
+    if (body.action === 'fetch') {
+      if (Date.now() - lastFetch < 10_000) return NextResponse.json({ error: 'Just fetched — wait a few seconds.' }, { status: 429 });
+      lastFetch = Date.now();
+    }
     let menu;
     try {
       // Only the Fetch button asks PetPooja; reviewing marks the saved menu.

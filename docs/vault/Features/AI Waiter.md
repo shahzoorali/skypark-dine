@@ -21,9 +21,9 @@
 ## Chat review (owner)
 - Every exchange is saved (before the reply stream closes) as `chat/<chatId>` (`lib/chats.ts`): the guest's message, the reply, time to first word, errors, guest 👍/👎 with a reason (Wrong dish, Not on the menu, Wrong info, Not helpful). First name only for signed-in guests; never email or phone. Chat id lives in the tab's sessionStorage; "New chat" starts a new one.
 - Kept **90 days** (old chats are deleted when the owner opens the list); deleted with the guest on "forget me".
-- `/owner/chats` (link on `/owner`): 7-day stats, filters (bad answers, errors, not reviewed), full conversations at `/owner/chats/<id>` with a review note.
-- **Instructions for the waiter** (doc `waiter-notes`): the owner's standing notes, added to every chat from the next message. The main lever for fixing what the review turns up.
-- APIs: `POST /api/waiter/feedback`, `POST /api/owner/chats` (owner only).
+- `/owner/chats`: 7-day stats, filters (to review, bad answers, errors; they keep the search), full conversations at `/owner/chats/<id>` with a review note.
+- **Instructions for the waiter** (doc `waiter-notes`, edited on `/owner/ai` by managers and owners): the owner's standing notes, added to every chat from the next message. The main lever for fixing what the review turns up.
+- APIs: `POST /api/waiter/feedback`, `POST /api/owner/chats` (manager+).
 - **Conversation ID** (admin only): `chatCode(id)` → `C-XXXXXXXX` (first 8 hex of the chat's UUID). Shown in the chat list, chat page (with full id and a link to the guest), and the guest page. `/owner/chats?q=` finds a chat by ID (with or without `C-`, ≥4 characters) or by words in it. Guests never see it.
 
 ## AI settings (`/owner/ai`, admin phase 4)

@@ -4,8 +4,11 @@ import { logAdmin } from '@/lib/owner/log';
 
 export const dynamic = 'force-dynamic';
 
-// 5 wrong passwords per 15 minutes per IP, then locked out.
+// Wrong passwords per 15 minutes: 5 per address, and 30 in all, because an
+// address can be faked in the request. Google sign-in is never locked.
+const WINDOW = 15 * 60 * 1000;
 const attempts = new Map<string, number[]>();
+let everyone: number[] = [];
 
 export async function POST(request: Request) {
   if (!ownerConfigured()) {
@@ -13,14 +16,17 @@ export async function POST(request: Request) {
   }
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
   const now = Date.now();
-  const recent = (attempts.get(ip) ?? []).filter(t => now - t < 15 * 60 * 1000);
-  if (recent.length >= 5) {
+  const recent = (attempts.get(ip) ?? []).filter(t => now - t < WINDOW);
+  everyone = everyone.filter(t => now - t < WINDOW);
+  if (!everyone.length) attempts.clear();
+  if (recent.length >= 5 || everyone.length >= 30) {
     return NextResponse.json({ error: 'Too many tries. Wait 15 minutes.' }, { status: 429 });
   }
 
   const body = (await request.json().catch(() => null)) as { password?: unknown } | null;
   if (typeof body?.password !== 'string' || !passwordMatches(body.password)) {
     attempts.set(ip, [...recent, now]);
+    everyone.push(now);
     await logAdmin(PASSWORD_ADMIN, 'sign-in refused', `wrong password from ${ip}`);
     return NextResponse.json({ error: 'Wrong password.' }, { status: 401 });
   }

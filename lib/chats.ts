@@ -118,6 +118,8 @@ export function chatStats(chats: Chat[]) {
     questions: chats.reduce((n, c) => n + c.turns.filter(t => t.role === 'user').length, 0),
     up: replies.filter(r => r.rating === 1).length,
     down: replies.filter(r => r.rating === -1).length,
+    /** Chats with a thumbs-down nobody has reviewed yet. */
+    downOpen: chats.filter(c => !c.reviewed && c.turns.some(t => t.rating === -1)).length,
     failed: replies.filter(r => r.failed).length,
     medianFirstWordMs: times.length ? times[Math.floor(times.length / 2)] : undefined,
     signedIn: chats.filter(c => c.signedIn).length,

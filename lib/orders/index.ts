@@ -334,9 +334,12 @@ export async function applyCallback(event: string, body: Body): Promise<{ order_
 }
 
 /** Mock only: lets staff testing in mock mode clear a table. */
-export async function closeTable(table: string): Promise<void> {
-  await withSessions(sessions => {
-    for (const s of sessions) if (s.table === table && s.status !== 'closed') { s.status = 'closed'; s.closedAt = new Date().toISOString(); }
+/** With `id`, closes only that visit. Returns how many were closed. */
+export async function closeTable(table: string, id?: string): Promise<number> {
+  return withSessions(sessions => {
+    let n = 0;
+    for (const s of sessions) if (s.table === table && s.status !== 'closed' && (!id || s.id === id)) { s.status = 'closed'; s.closedAt = new Date().toISOString(); n += 1; }
+    return n;
   });
 }
 

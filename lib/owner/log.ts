@@ -31,10 +31,7 @@ export async function logView(by: string, what: string, detail: string) {
 
 /** The last `days` days, newest first. */
 export async function readLog(days = 14): Promise<LogEntry[]> {
-  const out: LogEntry[] = [];
-  for (let i = 0; i < days; i++) {
-    const day = istDay(new Date(Date.now() - i * 86400000));
-    out.push(...(await readDoc<{ entries: LogEntry[] }>(`admin-log/${day}`, () => ({ entries: [] }))).entries.reverse());
-  }
-  return out;
+  const list = await Promise.all(Array.from({ length: days }, (_, i) =>
+    readDoc<{ entries: LogEntry[] }>(`admin-log/${istDay(new Date(Date.now() - i * 86400000))}`, () => ({ entries: [] }))));
+  return list.flatMap(d => d.entries.reverse());
 }
