@@ -9,7 +9,7 @@ Start with [[Architecture]].
 - [[WhatsApp Check Service]] — `wa.skyparkcafe.in` on EC2 (Baileys)
 
 ## Features
-- [[Menu and PetPooja]] · [[Table Ordering]] · [[Payments and Razorpay]]
+- [[Menu and PetPooja]] · [[Table Ordering]] · [[Location Lock]] · [[Payments and Razorpay]]
 - [[Guests and Storage]] · [[Google Sign-in]] · [[Profile Journey]] · [[Phone Verification]]
 - [[Loyalty Card]] · [[Taste and Recommendations]] · [[AI Waiter]] · [[Dish Pages]]
 - [[Radio]] · [[Events]] · [[Merchandise]] · [[Community Placeholders]]
@@ -23,7 +23,7 @@ Start with [[Architecture]].
 ## Decisions
 - [[Amplify over Vercel]] · [[DynamoDB Document Store]] · [[One Record per Guest]]
 - [[Google Sign-in Without a Library]] · [[Loyalty Needs Sign-in and Profile]]
-- [[Baileys for WhatsApp Check]] · [[Ordering Stays in Mock Mode]] · [[Menu Changes Are Reviewed, Not Published]] · [[Finished Tables Move to Their Own Records]] · [[Tables Keep the Mode They Opened In]] · [[Live Table Sync over AppSync Events]] · [[One Razorpay Order per Bill]] · [[Pay Bill Has an Undo, Not a Question]]
+- [[Baileys for WhatsApp Check]] · [[Ordering Stays in Mock Mode]] · [[Menu Changes Are Reviewed, Not Published]] · [[Finished Tables Move to Their Own Records]] · [[Tables Keep the Mode They Opened In]] · [[Live Table Sync over AppSync Events]] · [[One Razorpay Order per Bill]] · [[Pay Bill Has an Undo, Not a Question]] · [[Ordering Only at the Cafe]]
 
 ## Sessions
 - [[2026-12-23-guest-ux-audit]] — latest: guest UX and payment audit; payment fixes done, friction list open

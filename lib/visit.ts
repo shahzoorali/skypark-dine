@@ -100,6 +100,8 @@ const CLAIM = 'skypark.claim';
 const CLAIM_DUE = 'skypark.claimdue';
 const CLAIM_MS = 12 * 60 * 60 * 1000;
 
+let dueBefore: string | null = null;
+
 /** Sent when paying. Proves later that this phone made the payment. */
 export function claimForPayment(): string | undefined {
   try {
@@ -108,11 +110,26 @@ export function claimForPayment(): string | undefined {
       code = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
       localStorage.setItem(CLAIM, code);
     }
-    localStorage.setItem(CLAIM_DUE, String(Date.now()));
     return code;
   } catch {
     return undefined; // storage blocked: this bill can't be added later
   }
+}
+
+/** This phone's payment has started, so it may have something to claim. */
+export function claimStarted() {
+  try {
+    dueBefore = localStorage.getItem(CLAIM_DUE);
+    localStorage.setItem(CLAIM_DUE, String(Date.now()));
+  } catch { /* storage blocked */ }
+}
+
+/** It wasn't completed: back to how it was, so an earlier paid bill can still be claimed. */
+export function claimDropped() {
+  try {
+    if (dueBefore) localStorage.setItem(CLAIM_DUE, dueBefore);
+    else localStorage.removeItem(CLAIM_DUE);
+  } catch { /* storage blocked */ }
 }
 
 /** The code, while a payment from the last 12 hours may still go on a card. */

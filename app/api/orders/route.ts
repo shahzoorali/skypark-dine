@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { OrderError, checkTable, cleanTable, placeOrder, viewFor } from '@/lib/orders';
+import { HERE_COOKIE, loadGeoLock, passed } from '@/lib/geoLock';
 import { liveConfigFor } from '@/lib/live';
 import { CONSENT_COOKIE, GUEST_COOKIE, guestStore, recordOrder } from '@/lib/guests';
 import { slugify } from '@/lib/photos';
@@ -8,13 +9,18 @@ import type { KotItem } from '@/lib/orders/types';
 
 export const dynamic = 'force-dynamic';
 
+// Tries per minute, per server. Everyone on the cafe Wi-Fi shares one address, so
+// the tight limit is per table; the address one only stops a flood.
+const PER_TABLE = 5;
+const PER_ADDRESS = 60;
 const hits = new Map<string, number[]>();
-function throttled(ip: string): boolean {
+function throttled(who: string, max: number): boolean {
   const now = Date.now();
-  const recent = (hits.get(ip) ?? []).filter(t => now - t < 60_000);
+  if (hits.size > 2000) for (const [k, at] of hits) if (now - at[at.length - 1] > 60_000) hits.delete(k);
+  const recent = (hits.get(who) ?? []).filter(t => now - t < 60_000);
   recent.push(now);
-  hits.set(ip, recent);
-  return recent.length > 5;
+  hits.set(who, recent);
+  return recent.length > max;
 }
 
 export async function GET(request: Request) {
@@ -24,15 +30,24 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  // Before the throttle: being asked for a location is not an order.
+  // Looks again before refusing: the lock may have just been switched off.
+  const pass = (await cookies()).get(HERE_COOKIE)?.value;
+  if (!passed(await loadGeoLock(), pass) && !passed(await loadGeoLock(true), pass)) {
+    return NextResponse.json({ error: 'Please confirm you’re at Skypark to order.', code: 'LOCATION' }, { status: 403 });
+  }
+
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
-  if (throttled(ip)) return NextResponse.json({ error: 'Please wait a moment before ordering again.' }, { status: 429 });
+  const wait = () => NextResponse.json({ error: 'Please wait a moment before ordering again.' }, { status: 429 });
+  if (throttled(`ip:${ip}`, PER_ADDRESS)) return wait();
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const table = cleanTable(body?.table);
   if (!table) return NextResponse.json({ error: 'Scan the QR code on your table to order.' }, { status: 400 });
 
   try {
-    checkTable(table, body?.k);
+    checkTable(table, body?.k); // first, so a wrong code can't use up a table's tries
+    if (throttled(`table:${table}`, PER_TABLE)) return wait();
     const view = await placeOrder({
       table,
       key: body?.k,

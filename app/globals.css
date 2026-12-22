@@ -1315,6 +1315,18 @@ a.card:active { transform: scale(0.985); }
 .order__fold summary::-webkit-details-marker { display: none; }
 .order__fold summary::after { content: '▾'; }
 .order__fold[open] summary::after { content: '▴'; }
+.placecheck { display: grid; gap: 10px; color: var(--fg-on-inverse-2); font-size: 14px; line-height: 1.4; }
+.placecheck p { margin: 0; }
+.placecheck p strong { display: block; color: var(--fg-on-inverse); font-size: 17px; }
+.placecheck__code { display: flex; gap: 10px; }
+.placecheck__code .order__note { flex: 1; min-width: 0; margin: 0; font-size: 20px; letter-spacing: .3em; }
+.placecheck__code .waiter__btn { width: auto; padding-inline: 22px; }
+.placecheck__more { display: flex; justify-content: space-between; }
+.placecheck__more .chat__link { min-height: 44px; margin: 0; }
+.owner__geocode { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: var(--space-3) 0; color: var(--fg-on-inverse); font-weight: 700; }
+.owner__geocode strong { font-size: 26px; letter-spacing: .15em; color: var(--skypark-gold); }
+.owner__geocode span { flex-basis: 100%; font-size: 12px; font-weight: 400; color: var(--fg-on-inverse-2); }
+.owner__geofield { display: grid; gap: 6px; margin: 12px 0; }
 .joinafter { width: 100%; margin: 6px 0; padding: 14px 16px; border: 1px solid rgba(212,168,71,.45); border-radius: 14px; text-align: left; }
 .joinafter p { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; color: var(--fg-on-inverse-2); font-size: 14px; }
 .joinafter strong { display: block; color: var(--fg-on-inverse); font-size: 16px; }

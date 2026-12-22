@@ -3,6 +3,8 @@ import { requireOwner } from '@/lib/owner/auth';
 import { OwnerNav } from '@/components/OwnerNav';
 import { ModeSwitch } from '@/components/OwnerMode';
 import { envMode, liveBlockers, loadOrderingMode, orderingMode } from '@/lib/orderingMode';
+import { RADIUS, loadGeoLock, staffCode } from '@/lib/geoLock';
+import { GeoLockSwitch } from '@/components/OwnerGeoLock';
 import { allSessions } from '@/lib/orders/store';
 
 export const dynamic = 'force-dynamic';
@@ -14,6 +16,7 @@ export default async function OwnerModePage() {
   const admin = await requireOwner('manager');
   const setting = await loadOrderingMode(true);
   const mode = orderingMode();
+  const geo = await loadGeoLock(true);
   const open = (await allSessions()).filter(s => s.status !== 'closed');
   const byMode = (m: string) => open.filter(s => (s.mode ?? mode) === m).length;
   return (
@@ -32,6 +35,13 @@ export default async function OwnerModePage() {
         canSave={admin.role === 'owner'}
         blockers={liveBlockers()}
         openTables={{ mock: byMode('mock'), live: byMode('live') }}
+      />
+      <GeoLockSwitch
+        current={{ on: geo.on, lat: geo.lat, lng: geo.lng, radius: geo.radius }}
+        code={staffCode(geo)}
+        canSave={admin.role === 'owner'}
+        min={RADIUS.min}
+        max={RADIUS.max}
       />
     </main>
   );

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { SessionView } from '@/lib/orders/types';
 import { FoodIcon } from '@/components/FoodIcons';
-import { claimForPayment, currentVisit, finishVisit, rememberVisit, visitEnded } from '@/lib/visit';
+import { claimDropped, claimForPayment, claimStarted, currentVisit, finishVisit, rememberVisit, visitEnded } from '@/lib/visit';
 import { business, fullAddress } from '@/config/business';
 
 /* ── Cart: one per table, kept in localStorage so a reload keeps it ── */
@@ -133,16 +133,18 @@ function withCode<T extends object>(table: string, body: T): T & { table: string
 
 /** POSTs to an order or payment route. A dropped connection reads as one, not as "Failed to fetch". */
 class Dropped extends Error {}
+/** The location lock is on and this phone hasn't shown it is at the cafe. */
+class NeedPlace extends Error {}
 async function post<T>(url: string, table: string, body: object, fallback: string): Promise<T> {
   let response: Response;
-  let data: T & { error?: string };
+  let data: T & { error?: string; code?: string };
   try {
     response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(withCode(table, body)) });
     data = await response.json();
   } catch {
     throw new Dropped('No connection. Please check your internet and try again.');
   }
-  if (!response.ok) throw new Error(data.error ?? fallback);
+  if (!response.ok) throw new (data.code === 'LOCATION' ? NeedPlace : Error)(data.error ?? fallback);
   return data;
 }
 
@@ -216,6 +218,7 @@ async function checkPayment(table: string) {
       // Razorpay told this phone it was paid: "nothing yet" then only means not yet.
       if (state === 'open' && !p.result) {
         clearPending();
+        claimDropped();
         publish(now);
         setPay('idle', 'Payment not completed. You can try again.');
         return;
@@ -469,6 +472,8 @@ export function OrderBar({ table }: { table?: string }) {
   const [split, setSplit] = useState(1);
   /** Seconds left to undo "Pay bill"; the till is asked at 0. */
   const [undo, setUndo] = useState<number | null>(null);
+  /** The guest is being asked to show they are at the cafe, before their order goes. */
+  const [placing, setPlacing] = useState(false);
   const [showBill, setShowBill] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const hideForCheckout = useRef(false);
@@ -505,6 +510,7 @@ export function OrderBar({ table }: { table?: string }) {
   const close = useCallback(() => {
     if (hideForCheckout.current) return;
     dialogRef.current?.close();
+    setPlacing(false);
     setUndo(null); // closed before the till was asked: nothing happens
     setShowBill(false);
     setOpen(false);
@@ -547,7 +553,8 @@ export function OrderBar({ table }: { table?: string }) {
   const ordered = live.flatMap(k => k.items).reduce((n, i) => n + i.price * i.quantity, 0);
   const canOrder = !s || s.status === 'open';
 
-  async function send() {
+  async function send(shown = false) {
+    setPlacing(false);
     setBusy(true);
     setError('');
     try {
@@ -558,7 +565,11 @@ export function OrderBar({ table }: { table?: string }) {
       publish(data);
       clearCart(table!);
     } catch (e) {
-      if (e instanceof Dropped) {
+      if (e instanceof NeedPlace) {
+        // Just shown, yet asked again: this browser doesn't keep cookies.
+        if (shown) setError('Your browser blocked this. Please order with our staff.');
+        else setPlacing(true);
+      } else if (e instanceof Dropped) {
         // It may have arrived: show what the table has before they send it twice.
         void refresh(table!);
         setError('The connection dropped. Check “Ordered at this table” before sending again.');
@@ -588,12 +599,14 @@ export function OrderBar({ table }: { table?: string }) {
       }
       if (start.kind === 'simulate') {
         // Test mode: the Pay button was the confirmation.
+        claimStarted();
         publish(await post<SessionView>('/api/payments/simulate', table!, { amount, claim: claimForPayment() }, 'Payment failed.'));
         return;
       }
 
       const pending: Pending = { table: table!, orderId: start.orderId, at: Date.now() };
       savePending(pending);
+      claimStarted();
       try {
         await loadCheckout();
       } catch (e) {
@@ -730,14 +743,14 @@ export function OrderBar({ table }: { table?: string }) {
           <FoodIcon name="cloche" size={30} className="orderbar__icon" />
           {flash ? (
             <span className="orderbar__label" role="status">{flash}</span>
-          ) : count > 0 ? (
+          ) : count > 0 && canOrder ? (
             <span className="orderbar__label">View order · {count} item{count > 1 ? 's' : ''}</span>
           ) : (
             <span className="orderbar__label">
               {phase !== 'idle' ? 'Checking your payment…' : otherPaying ? 'Someone is paying the bill' : s?.status === 'billed' ? 'Your bill is ready — pay now' : s?.status === 'bill_requested' ? 'Bill requested' : `Table ${table} · ${live.length} order${live.length === 1 ? '' : 's'}`}
             </span>
           )}
-          {canPayBill ? null : <span className="orderbar__total">{!flash && count > 0 ? rupees(total) : pending && !flash ? 'Updating…' : 'View'}</span>}
+          {canPayBill ? null : <span className="orderbar__total">{!flash && count > 0 && canOrder ? rupees(total) : pending && !flash ? 'Updating…' : 'View'}</span>}
         </button>
         {canPayBill ? <button type="button" className="orderbar__pay" onClick={payBill} disabled={busy}>{billLabel}</button> : null}
       </div>
@@ -856,15 +869,17 @@ export function OrderBar({ table }: { table?: string }) {
               ) : null}
             </div>
 
-            <SheetFoot mode={undo !== null ? 'undo' : lines.length && canOrder ? 'send' : billable ? 'bill' : s?.bill ? 'pay' : ''}>
+            <SheetFoot mode={undo !== null ? 'undo' : placing && lines.length && canOrder ? 'place' : lines.length && canOrder ? 'send' : billable ? 'bill' : s?.bill ? 'pay' : ''}>
               {error ? <p className="order__error" role="alert">{error}</p> : null}
               {undo !== null ? (
                 <div className="order__undo" role="status">
                   <p><strong>Getting your bill…</strong>{count ? 'Your unsent items will be left out. ' : ''}To add more after this, ask our staff.</p>
                   <button type="button" className="order__billbtn" onClick={() => setUndo(null)}>Undo <span aria-hidden="true">({undo})</span></button>
                 </div>
+              ) : placing && lines.length && canOrder ? (
+                <PlaceCheck onDone={() => void send(true)} onCancel={() => setPlacing(false)} />
               ) : lines.length && canOrder ? (
-                <button type="button" className="waiter__btn order__send" onClick={send} disabled={busy}>
+                <button type="button" className="waiter__btn order__send" onClick={() => void send()} disabled={busy}>
                   {busy ? 'Sending…' : `Send to kitchen · ${rupees(total)}`}
                 </button>
               ) : billable ? billRow : s?.bill ? payArea(s.bill) : null}
@@ -881,13 +896,108 @@ export function OrderBar({ table }: { table?: string }) {
  * taps are ignored briefly after a change: a double tap on "Pay bill" must not
  * hit "Undo", nor one on "Send to kitchen" hit "Pay bill".
  */
-function SheetFoot({ mode, children }: { mode: string; children: React.ReactNode }) {
+function useNoDoubleTap(mode: string) {
   const since = useRef(0);
   useLayoutEffect(() => { since.current = performance.now(); }, [mode]);
+  return (e: React.MouseEvent) => { if (performance.now() - since.current < 700) { e.preventDefault(); e.stopPropagation(); } };
+}
+
+function SheetFoot({ mode, children }: { mode: string; children: React.ReactNode }) {
+  const guard = useNoDoubleTap(mode);
   return (
-    <footer className="order__foot" onClickCapture={e => { if (performance.now() - since.current < 700) { e.preventDefault(); e.stopPropagation(); } }}>
+    <footer className="order__foot" onClickCapture={guard}>
       {children}
     </footer>
+  );
+}
+
+type PlaceStep = 'ask' | 'finding' | 'denied' | 'far' | 'unsure' | 'code';
+
+/** Shows the phone is at the cafe, by location or by the staff code, so the order can go. */
+function PlaceCheck({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
+  const [step, setStep] = useState<PlaceStep>('ask');
+  const [code, setCode] = useState('');
+  const [problem, setProblem] = useState('');
+  const [busy, setBusy] = useState(false);
+  const guard = useNoDoubleTap(step);
+  // Goes up when the guest leaves or picks another way, so a late answer is dropped.
+  const run = useRef(0);
+  useEffect(() => () => { run.current++; }, []);
+
+  async function check(body: object): Promise<{ ok: boolean; place?: string; error?: string }> {
+    try {
+      const r = await fetch('/api/here', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      return r.ok ? { ok: true } : { ok: false, ...(await r.json()) };
+    } catch {
+      return { ok: false, error: 'No connection. Please check your internet and try again.' };
+    }
+  }
+
+  function locate() {
+    setProblem('');
+    if (!navigator.geolocation) { setStep('denied'); return; }
+    setStep('finding');
+    const mine = ++run.current;
+    navigator.geolocation.getCurrentPosition(
+      async ({ coords }) => {
+        const r = await check({ lat: coords.latitude, lng: coords.longitude, accuracy: coords.accuracy });
+        if (mine !== run.current) return; // closed or cancelled meanwhile: the order must not go
+        if (r.ok) onDone();
+        else if (r.place === 'far' || r.place === 'unsure') setStep(r.place);
+        else { setStep('ask'); setProblem(r.error ?? 'Please try again.'); }
+      },
+      e => { if (mine === run.current) setStep(e.code === e.PERMISSION_DENIED ? 'denied' : 'unsure'); },
+      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 60_000 },
+    );
+  }
+
+  async function sendCode() {
+    setBusy(true);
+    setProblem('');
+    const mine = ++run.current;
+    const r = await check({ code });
+    if (mine !== run.current) return;
+    setBusy(false);
+    if (r.ok) onDone();
+    else setProblem(r.error ?? 'Please try again.');
+  }
+
+  // Some in-app browsers never answer, so there is always a way out while finding.
+  const more = (
+    <div className="placecheck__more">
+      <button type="button" className="chat__link" onClick={onCancel}>Not now</button>
+      <button type="button" className="chat__link" onClick={() => { run.current++; setBusy(false); setProblem(''); setStep(step === 'code' ? 'ask' : 'code'); }}>{step === 'code' ? 'Use my location' : 'I have a staff code'}</button>
+    </div>
+  );
+  if (step === 'finding') {
+    return (
+      <div className="placecheck" onClickCapture={guard}>
+        <div className="paycheck" role="status"><span className="paycheck__spin" aria-hidden="true" /><p><strong>Checking you’re at Skypark…</strong>Tap Allow if your phone asks.</p></div>
+        {more}
+      </div>
+    );
+  }
+  const text: Record<Exclude<PlaceStep, 'finding'>, [string, string]> = {
+    ask: ['Are you at Skypark?', 'We check your location once before you order. We don’t save it.'],
+    denied: ['Location is off for this page', 'Ask our staff for today’s code, or allow location and try again.'],
+    far: ['Ordering works only at Skypark', 'If you’re here, ask our staff for today’s code.'],
+    unsure: ['We couldn’t find you exactly', 'Try again, or ask our staff for today’s code.'],
+    code: ['Enter today’s staff code', 'Ask any of our staff for it.'],
+  };
+  return (
+    <div className="placecheck" onClickCapture={guard}>
+      <p role="status"><strong>{text[step][0]}</strong>{text[step][1]}</p>
+      {problem ? <p className="order__error" role="alert">{problem}</p> : null}
+      {step === 'code' ? (
+        <form className="placecheck__code" onSubmit={e => { e.preventDefault(); if (code.length === 4 && !busy) void sendCode(); }}>
+          <input className="order__note" inputMode="numeric" autoComplete="off" maxLength={4} autoFocus placeholder="4 digits" value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} aria-label="Staff code" />
+          <button type="submit" className="waiter__btn" disabled={code.length !== 4 || busy}>{busy ? 'Checking…' : 'Send order'}</button>
+        </form>
+      ) : (
+        <button type="button" className="waiter__btn order__send" onClick={locate}>{step === 'ask' ? 'Yes, check my location' : 'Try again'}</button>
+      )}
+      {more}
+    </div>
   );
 }
 

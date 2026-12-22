@@ -2,7 +2,7 @@ import { Breadcrumbs } from '@/components/Breadcrumbs';
 
 export const metadata = { title: 'Privacy — SKYPARK CAFE' };
 
-const UPDATED = '18 December 2026';
+const UPDATED = '23 December 2026';
 
 export default function PrivacyPage() {
   return (
@@ -26,6 +26,7 @@ export default function PrivacyPage() {
           <li><strong>Your profile, for the loyalty card:</strong> first and last name, birthday (day and month, no year), gender and mobile number. Optional: whether you want offers by SMS / WhatsApp, diet, allergies, wedding anniversary (day and month) and how you found us.</li>
           <li><strong>Checking your number:</strong> we check whether your number is on WhatsApp; no message is sent. If it isn&rsquo;t, we text you a one-time code.</li>
           <li><strong>Orders and payments:</strong> what your table orders, the bill, and the payment status. If you type a name or mobile number when ordering, it goes with the order to the kitchen.</li>
+          <li><strong>Your location, when ordering:</strong> we may ask your phone for its location to check you are at the cafe. We check it once and don&rsquo;t save it; your phone just remembers for 3 hours that it passed. You can use a code from our staff instead.</li>
           <li><strong>Past orders on your phone:</strong> bills from orders you make in the app (up to the last 20) are saved in this browser so you can look at them again. Remove them any time on <a href="/orders">My past orders</a>.</li>
           <li><strong>Loyalty card:</strong> how much you have paid through the app, cups, gifts and rewards. Anything you add to the back of your card (name, birthday, social handles) is optional. A card photo stays on your phone and is never uploaded.</li>
           <li><strong>Reviews and the AI waiter:</strong> reviews you submit, and your chats with the AI waiter (with your first name if signed in, and any 👍/👎 you give). Our team reads chats to improve the waiter; they are deleted after 90 days, or straight away if you ask us to forget you.</li>
@@ -69,8 +70,8 @@ export default function PrivacyPage() {
 
         <h2>Cookies</h2>
         <p>
-          We use a few cookies to remember your choice about personalising, your profile ID, your sign-in, and
-          the owner&apos;s login. We do not use advertising or tracking cookies.
+          We use a few cookies to remember your choice about personalising, your profile ID, your sign-in,
+          that you were at the cafe when ordering, and the owner&apos;s login. We do not use advertising or tracking cookies.
         </p>
 
         <h2>Changes</h2>

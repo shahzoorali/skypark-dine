@@ -10,6 +10,9 @@ Guest orders from the table; rounds go to the kitchen as KOTs; guest asks for th
 - Each round is also recorded on the guest's profile when they consented ([[Taste and Recommendations]]).
 - Demo-only: clear table, simulated payment.
 
+- Limits per server: 5 order tries a minute per table, 60 per IP address (guests on the cafe Wi-Fi share one), plus the per-table cap on rounds in 10 minutes.
+- Orders can be limited to phones at the cafe: [[Location Lock]].
+
 ## Storage (since 2026-12-19, admin phase 6)
 - `withSessions` / `openSessionFor` / `allSessions` still use the shared doc `orders.json` (unchanged flow, one safe read-modify-write).
 - `archiveClosed()` moves tables **closed over 12 h ago** to `order/<id>` (record written first, then removed from the shared doc — never lost; at most every 10 min per server). The 12 h lets late till callbacks and Razorpay webhooks still find the table. Runs from the admin Overview and Orders pages (Amplify runs nothing after a response). No manual migration: old closed tables move on the first run.
