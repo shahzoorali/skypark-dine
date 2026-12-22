@@ -49,9 +49,10 @@ export interface DashboardData {
     averageBill: number;
     rejected: number;
   };
+  /** tables: those that paid in the app that day. */
   week: { day: string; revenue: number; tables: number }[];
   openTables: LiveTable[];
-  /** Table visits in the last 7 days with a payment or kitchen problem. */
+  /** Table visits in the last 7 days with a payment problem. Kitchen problems matter only while the guests are there. */
   issues: { id: string; table: string; openedAt: string; text: string }[];
   topDishes: { name: string; quantity: number; revenue: number }[];
   ai: ReturnType<typeof chatStats>;
@@ -163,16 +164,16 @@ export async function dashboardData(): Promise<DashboardData> {
     return {
       day: label,
       revenue: paidIn(from, to).reduce((n, p) => n + p.amount, 0) / 100,
-      tables: sessions.filter(s => Date.parse(s.openedAt) >= from && Date.parse(s.openedAt) < to).length,
+      tables: sessions.filter(s => s.payments?.some(p => p.status === 'paid' && p.paidAt && Date.parse(p.paidAt) >= from && Date.parse(p.paidAt) < to)).length,
     };
   });
 
   const issues = sessions
     .filter(s => Date.parse(s.openedAt) > Date.now() - 7 * 86_400_000)
     .map(s => summary(s))
-    .filter(r => r.issues.length && (r.status === 'closed' || r.status === 'paid'))
+    .filter(r => r.money.length && (r.status === 'closed' || r.status === 'paid'))
     .sort((a, b) => b.openedAt.localeCompare(a.openedAt))
-    .map(r => ({ id: r.id, table: r.table, openedAt: r.openedAt, text: r.issues.join(' · ') }));
+    .map(r => ({ id: r.id, table: r.table, openedAt: r.openedAt, text: r.money.join('. ') }));
 
   // Guests
   const likes = new Map<string, number>();

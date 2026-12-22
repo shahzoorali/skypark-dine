@@ -80,21 +80,35 @@ export function useAction() {
   return { busy, run };
 }
 
-/** Re-reads the page while it is on screen, and at once when it shows an old copy (`at`: when it was made). */
+/**
+ * Re-reads the page while it is on screen, and at once when it shows an old copy (`at`: when it was made).
+ * Asks the server first: refreshing during an outage would replace the page with the browser's error page.
+ */
 export function AutoRefresh({ seconds, at }: { seconds: number; at: string }) {
   const router = useRouter();
   const made = useRef(at);
+  const [lost, setLost] = useState(false);
   useEffect(() => { made.current = at; }, [at]);
   useEffect(() => {
+    let on = true, asking = false;
+    const go = async () => {
+      if (document.hidden || asking) return;
+      asking = true;
+      // 401 counts as an answer: the refresh then leads to the sign-in page.
+      const up = await fetch('/api/owner/ping', { cache: 'no-store', signal: AbortSignal.timeout(8000) }).then(r => r.ok || r.status === 401, () => false);
+      asking = false;
+      if (!on) return;
+      setLost(!up);
+      if (up) router.refresh();
+    };
     // The browser may show a page it kept from up to 30 s ago.
-    if (Date.now() - Date.parse(made.current) > 5000) router.refresh();
-    const go = () => { if (!document.hidden) { router.refresh(); } };
+    const ifOld = () => { if (Date.now() - Date.parse(made.current) > 5000) void go(); };
+    ifOld();
     const timer = setInterval(go, seconds * 1000);
-    const back = () => { if (Date.now() - Date.parse(made.current) > 5000) go(); };
-    document.addEventListener('visibilitychange', back);
-    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', back); };
+    document.addEventListener('visibilitychange', ifOld);
+    return () => { on = false; clearInterval(timer); document.removeEventListener('visibilitychange', ifOld); };
   }, [router, seconds]);
-  return null;
+  return lost ? <div className="a-notice a-bad" role="alert">Not connected, so this page may be out of date. Trying again by itself.</div> : null;
 }
 
 export function Switch({ on, label, disabled, onChange }: { on: boolean; label: string; disabled?: boolean; onChange: () => void }) {

@@ -31,6 +31,8 @@ Admin area at `/owner/*`. Plan for the rest: [[Admin Dashboard Plan]] (phase 1 d
 - Clearing a table needs its number **and** visit id (`POST /api/owner/tables {table, id}`); 409 if that visit is already gone, so a slow screen can't clear the next guests.
 - Wrong shared passwords: limited per address, plus 30 per 15 min per server in all, since the address can be faked. Google sign-in is never limited.
 - Live tables and Today open without the menu.
+- Pages that refresh themselves ask `GET /api/owner/ping` first (`AutoRefresh`). Gotcha: `router.refresh()` during a 5xx makes Next load the page afresh, which left the live board on a 502 page. `error.tsx` retries every 10 s.
+- "Needs you" lists only payment problems for tables that have left (`money` in `lib/owner/orders.ts`); a rejected round matters only while the guests are there.
 
 ## Admin log
 `lib/owner/log.ts`: doc per IST day `admin-log/YYYY-MM-DD`; logs sign-ins (and refusals), sign-outs, admin changes, closed tables, review decisions, waiter instructions, chat reviews. `/owner/log` shows 14 days.

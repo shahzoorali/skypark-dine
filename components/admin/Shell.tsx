@@ -54,7 +54,7 @@ function Shell({ role, who, children }: { role: Role; who: string; children: Rea
   useEffect(() => {
     if (staff) return;
     const key = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (!document.querySelector('dialog[open]')) jump.current?.showModal(); }
+      if ((e.ctrlKey || e.metaKey) && e.key?.toLowerCase() === 'k') { e.preventDefault(); if (!document.querySelector('dialog[open]')) jump.current?.showModal(); }
     };
     document.addEventListener('keydown', key);
     return () => document.removeEventListener('keydown', key);
@@ -91,7 +91,7 @@ function Shell({ role, who, children }: { role: Role; who: string; children: Rea
           <button className={`a-tab${TABS.some(([h]) => on(h)) ? '' : ' is-on'}`} onClick={() => more.current?.showModal()}><Icon name="more" size={21} />More</button>
         </nav>
       )}
-      <dialog ref={more} className="a-dialog a-more" aria-label="All pages" onClick={e => { if (e.target === e.currentTarget) more.current?.close(); }}>{links}{me}</dialog>
+      <dialog ref={more} className="a-dialog a-more" aria-label="All pages" onClick={e => { if (e.target === e.currentTarget || (e.target as Element).closest('a')) more.current?.close(); }}>{links}{me}</dialog>
       <dialog ref={jump} className="a-dialog a-jump" aria-label="Search" onClick={e => { if (e.target === e.currentTarget) jump.current?.close(); }}>
         <Jump items={all} close={() => jump.current?.close()} />
       </dialog>

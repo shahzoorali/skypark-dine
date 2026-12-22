@@ -32,7 +32,7 @@ export default async function TodayPage() {
       if (t.waiting) return [{ tone: 'warn' as Tone, tag: 'Till', text: <>{text} has {plural(t.waiting, 'round')} waiting for the till</>, href: '/owner/live' }];
       return [];
     }),
-    ...d.issues.slice(0, 5).map(i => ({ tone: 'bad' as Tone, tag: 'Order', text: <><b>Table {i.table}</b>, {longDay(i.openedAt)}: {i.text}</>, href: `/owner/orders/${encodeURIComponent(i.id)}` })),
+    ...d.issues.slice(0, 5).map(i => ({ tone: 'bad' as Tone, tag: 'Payment', text: <><b>Table {i.table}</b>, {longDay(i.openedAt)}: {i.text}</>, href: `/owner/orders/${encodeURIComponent(i.id)}` })),
     ...(d.reviews.pending.length ? [{ tone: 'info' as Tone, tag: 'Reviews', text: <><b>{plural(d.reviews.pending.length, 'review')}</b> to publish or hide</>, href: '/owner/reviews' }] : []),
     ...(d.ai.downOpen ? [{ tone: 'info' as Tone, tag: 'AI waiter', text: <><b>{plural(d.ai.downOpen, 'chat')}</b> with an answer guests didn’t like</>, href: '/owner/chats?f=down' }] : []),
     ...(d.openTables.some(t => t.stale) ? [{ tone: 'plain' as Tone, tag: 'Tidy up', text: <><b>{plural(d.openTables.filter(t => t.stale).length, 'table')}</b> open with nothing ordered for 8 hours</>, href: '/owner/live' }] : []),
