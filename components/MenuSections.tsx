@@ -5,7 +5,6 @@ import type { Menu, MenuCategory } from '@/lib/menu';
 import { CategoryNav } from './CategoryNav';
 import { MenuItemCard } from './MenuItemCard';
 import { FoodIcon } from '@/components/FoodIcons';
-import { useLiveStock } from './useLiveStock';
 
 export function MenuSections({
   categories,
@@ -30,7 +29,6 @@ export function MenuSections({
   const [vegOnly, setVegOnly] = useState(false);
   const sectionRefs = useRef(new Map<string, HTMLElement>());
 
-  const live = useLiveStock(tableNo);
 
   const q = query.trim().toLowerCase();
   const visibleCategories = useMemo(
@@ -39,9 +37,6 @@ export function MenuSections({
         .map(category => ({
           ...category,
           items: category.items
-            .map(item =>
-              live && item.inStock && !live.has(item.id) ? { ...item, inStock: false } : item,
-            )
             .filter(
             item =>
               (!vegOnly || item.diet === 'veg') &&
@@ -51,7 +46,7 @@ export function MenuSections({
           ),
         }))
         .filter(category => category.items.length > 0),
-    [categories, q, vegOnly, live],
+    [categories, q, vegOnly],
   );
 
   const [activeId, setActiveId] = useState(categories[0]?.id ?? '');

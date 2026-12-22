@@ -79,7 +79,8 @@ async function priceCart(table: string, lines: CartLine[]): Promise<KotItem[]> {
   if (!Array.isArray(lines) || lines.length === 0) throw new OrderError('Your order is empty.');
   if (lines.length > MAX_LINES) throw new OrderError('That is a lot of dishes — please order in two rounds.');
 
-  const menu = await getMenu({ tableNo: table, force: true });
+  // The saved menu (fetched by an admin): same dishes, ids and prices guests see.
+  const menu = await getMenu({ tableNo: table });
   const byId = new Map<string, MenuItem>();
   for (const category of menu.categories) for (const item of category.items) byId.set(item.id, item);
 

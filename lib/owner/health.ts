@@ -84,10 +84,12 @@ async function model(modelId: string, effort: boolean) {
 
 async function menu() {
   if ((process.env.MENU_SOURCE ?? 'mock') !== 'petpooja') return { status: 'warn' as Status, detail: 'Showing the sample menu (MENU_SOURCE is not "petpooja")' };
-  const m = await getMenu({ force: true });
+  // Reads the saved copy: the menu is fetched from PetPooja only from /owner/menu.
+  const m = await getMenu();
   const items = m.categories.reduce((n, c) => n + c.items.length, 0);
-  if (!items) return { status: 'fail' as Status, detail: 'PetPooja answered with an empty menu' };
-  return { status: 'ok' as Status, detail: `${items} dishes in ${m.categories.length} sections` };
+  if (!items) return { status: 'fail' as Status, detail: 'The saved menu is empty: fetch it on the Menu page' };
+  const days = Math.floor((Date.now() - Date.parse(m.fetchedAt)) / 86_400_000);
+  return { status: (days >= 7 ? 'warn' : 'ok') as Status, detail: `${items} dishes in ${m.categories.length} sections · fetched from PetPooja ${days ? `${days} day${days > 1 ? 's' : ''} ago` : 'today'}` };
 }
 
 async function ordering(seen: Seen) {

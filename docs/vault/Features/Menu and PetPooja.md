@@ -5,7 +5,7 @@
 - **Endpoint**: `onlineapipp.petpooja.com/thirdparty_fetch_dinein_menu`. Wire fields are **hyphenated** (`app-key`, `app-secret`, `access-token`). The Apiary/AWS host returns invalid credentials — don't switch.
 - **IDs**: admin outlet 83305; API `restID` **m5odcjr4**; `f1d89o3ks2` is PetPooja's demo outlet (don't use).
 - `tableNo` is required; `PETPOOJA_DEFAULT_TABLE_NO` is the fetch key.
-- **Cache**: TTL `MENU_CACHE_TTL_MS`, key includes the IST menu window (scheduled categories, e.g. weekday 12:00–18:00).
+- **Manual only (21 Dec 2026)**: see below. `MENU_CACHE_TTL_MS` and the menu-window cache key are gone.
 - **Stock**: PetPooja's `instock` field is ignored — every returned item counts as available (commit 6871200). Sold-out comes from `/api/stock`.
 - Photos: `public/menu/<slug>.jpg` + `manifest.json` (`npm run photos`); category pictures in `public/icons/food/*.webp` are **Swiggy placeholders for the POC** — replace before launch ([[Branding and Icons]]).
 - Dish copy, allergens, ingredients: `content/dishes.ts`, `content/ingredients.ts`, `lib/allergens.ts`.
@@ -19,3 +19,12 @@ Related: [[Table Ordering]], [[Dish Pages]].
 - **What's missing** (`lib/owner/menu.ts`): no photo at all, no Skypark photo, no description, no ingredients, allergens not kitchen-confirmed.
 - Decision: no "publish" gate — PetPooja stays the source of truth and guests see changes within a minute; the admin page reviews changes after the fact.
 - Audit fixes (19 Dec): the backup copy is also used when PetPooja's reply can't be read (normalising is inside the fallback). Dishes in **time-limited sections** (`categorytimings`, e.g. a weekday lunch menu) are flagged `timed` in the reviewed copy and not listed as new/gone when they come and go with the hour — only counted in a note.
+
+## Manual menu updates (21 Dec 2026)
+- The owner asked for no automatic fetching. PetPooja's menu is fetched **only** by **Fetch from PetPooja now** on `/owner/menu` (`getMenu({ force: true })`). That saves `menu-lastgood`, which is now the published menu.
+- Everything else reads that saved copy: menu and dish pages, `/api/stock`, the AI waiter, orders (dish check and prices), the health check, Mark all as reviewed. Each server keeps it in memory for 30 s, so a fetch reaches all servers within 30 s.
+- A change in PetPooja (price, new dish, dish switched off) reaches guests only after someone presses Fetch. Orders check dishes against the saved copy, so a dish switched off in PetPooja but not fetched yet can still be ordered, and the till cancels it ("Items out of stock").
+- The once-a-minute sold-out check on menu pages (`useLiveStock`) was removed: stock only changes on a fetch.
+- A fetch that returns no dishes is refused and the saved menu kept (a blank `PETPOOJA_DEFAULT_TABLE_NO` makes PetPooja return only its table list). Brand-new setup with nothing saved: the first page load fetches once.
+- Bunking Hours was deleted from PetPooja (Dec 2026), so there is no time-window handling any more.
+- Health check: warns when the saved menu is 7+ days old.

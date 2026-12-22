@@ -22,7 +22,8 @@ export async function POST(request: Request) {
     lastFetch = Date.now();
     let menu;
     try {
-      menu = await getMenu({ force: true });
+      // Only the Fetch button asks PetPooja; reviewing marks the saved menu.
+      menu = await getMenu({ force: body.action === 'fetch' });
     } catch (error) {
       return NextResponse.json({ error: `PetPooja didn’t answer: ${(error as Error).message}`.slice(0, 300) }, { status: 502 });
     }

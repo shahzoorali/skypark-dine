@@ -3,25 +3,16 @@ import { readDoc, updateDoc } from '@/lib/docStore';
 
 /**
  * Two saved copies of the menu (DynamoDB on Amplify, ./data locally):
- * - `menu-lastgood`: the last menu PetPooja returned, saved automatically
- *   (at most every 15 min per server). Served when PetPooja is down, so
- *   menu pages keep working.
+ * - `menu-lastgood`: the menu guests see, saved when an admin presses
+ *   "Fetch from PetPooja now" (lib/petpooja/index.ts).
  * - `menu-reviewed`: a compact copy saved when an admin marks the menu as
  *   reviewed on /owner/menu; the page shows what changed since.
  */
 
-const SAVE_EVERY_MS = 15 * 60 * 1000;
-let lastSavedAt = 0;
-
+/** Saves the menu guests see. Throws on failure, so the admin button reports it. */
 export async function saveLastGood(menu: Menu): Promise<void> {
-  if (menu.source !== 'petpooja' || Date.now() - lastSavedAt < SAVE_EVERY_MS) return;
-  lastSavedAt = Date.now();
-  try {
-    await updateDoc<{ menu?: Menu }, void>('menu-lastgood', () => ({}), d => { d.menu = menu; });
-  } catch (error) {
-    lastSavedAt = 0;
-    console.error('[menu] could not save the backup copy', error);
-  }
+  if (menu.source !== 'petpooja') return;
+  await updateDoc<{ menu?: Menu }, void>('menu-lastgood', () => ({}), d => { d.menu = menu; });
 }
 
 export async function readLastGood(): Promise<Menu | undefined> {

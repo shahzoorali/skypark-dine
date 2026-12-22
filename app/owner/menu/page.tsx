@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { requireOwner } from '@/lib/owner/auth';
 import { getMenu } from '@/lib/petpooja';
-import { diffCount, diffSnaps, readLastGood, readReviewed, snapOf } from '@/lib/menuSnapshot';
+import { diffCount, diffSnaps, readReviewed, snapOf } from '@/lib/menuSnapshot';
 import { menuGaps } from '@/lib/owner/menu';
 import { OwnerNav } from '@/components/OwnerNav';
 import { MenuActions } from '@/components/OwnerMenu';
@@ -28,7 +28,7 @@ export default async function OwnerMenuPage() {
   let menu;
   let error: string | undefined;
   try { menu = await getMenu(); } catch (e) { error = (e as Error).message; }
-  const [reviewed, backup] = await Promise.all([readReviewed(), readLastGood().catch(() => undefined)]);
+  const reviewed = await readReviewed();
   const now = menu ? snapOf(menu) : undefined;
   const diff = reviewed && now ? diffSnaps(reviewed, now) : undefined;
   const count = diff ? diffCount(diff) : 0;
@@ -42,7 +42,7 @@ export default async function OwnerMenuPage() {
         <div>
           <h1 className="owner__title">Menu</h1>
           <p className="owner__sub">
-            Guests see PetPooja&apos;s menu, refreshed every minute. Change dishes, prices and stock in PetPooja; this page shows what changed and what each dish page is missing.
+            Guests see the menu as it was when someone last pressed <strong>Fetch from PetPooja now</strong>; nothing is fetched automatically. Change dishes, prices and stock in PetPooja, then fetch here to publish them. This page also shows what changed and what each dish page is missing.
           </p>
         </div>
       </header>
@@ -57,11 +57,9 @@ export default async function OwnerMenuPage() {
       <section className="owner__card">
         <h2 className="owner__h2">PetPooja</h2>
         {error ? <p className="order__error">PetPooja didn&apos;t answer: {error}</p> : null}
-        {menu?.fromBackup ? <p className="order__error">⚠️ PetPooja isn&apos;t answering. Guests are seeing the saved copy from {when(menu.fetchedAt)}.</p> : null}
         {menu && menu.source !== 'petpooja' ? <p className="order__error">This server uses the sample menu (MENU_SOURCE is not petpooja).</p> : null}
         <dl className="oguest__dl">
-          <dt>Fetched</dt><dd>{when(menu?.fetchedAt)}</dd>
-          <dt>Backup copy</dt><dd>{backup ? `${when(backup.fetchedAt)} — served automatically if PetPooja is down` : 'none yet (saved after the next fetch)'}</dd>
+          <dt>Guests see</dt><dd>{menu ? `the menu fetched ${when(menu.fetchedAt)}` : 'nothing yet'}</dd>
           <dt>Last reviewed</dt><dd>{reviewed ? `${when(reviewed.at)} by ${reviewed.by}` : 'never'}</dd>
         </dl>
         <div style={{ marginTop: 12 }}><MenuActions canReview={!!menu} changes={count} /></div>
