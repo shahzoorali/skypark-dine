@@ -519,7 +519,8 @@ async function markCredited(orderId: string, credited: boolean, guestId?: string
 export const claimCode = (v: unknown) => (typeof v === 'string' && /^[a-f0-9]{32}$/.test(v) ? v : undefined);
 
 /**
- * Puts what this phone paid, before its guest signed in, on their loyalty card.
+ * Puts what this phone paid, before its guest signed in, on their loyalty card,
+ * and notes the visit if they said yes to visit history.
  * Each payment counts once, on one card, and only while its table is in the
  * shared document (12 h after it closed). Returns the paise added.
  */
@@ -533,6 +534,14 @@ export async function claimPayments(guestId: string, claim: string): Promise<num
     const ok = await creditPayment(guestId, p.amount, p.orderId);
     await markCredited(p.orderId, ok, ok ? guestId : undefined);
     if (ok) added += p.amount;
+  }
+  // Already said yes to visit history, but paid while signed out: that was a visit too.
+  // (A first yes after this picks the visit up itself, in noteEarlierToday.)
+  if (added) {
+    for (const s of await allSessions()) {
+      const paid = s.payments?.find(p => p.guestId === guestId && mine.some(m => m.orderId === p.orderId));
+      if (paid) await noteVisit(guestId, 'paid', s.table, s, paid.paidAt);
+    }
   }
   return added;
 }

@@ -4,9 +4,9 @@ import { Fragment } from 'react';
 import { notFound } from 'next/navigation';
 import { requireOwner } from '@/lib/owner/auth';
 import { guestStore } from '@/lib/guests';
-import { COMPANY, STAGE, bringBack, insight, knowState, syncVisits } from '@/lib/member';
+import { COMPANY, bringBack, insight, knowState, syncVisits } from '@/lib/member';
 import { loadOrderingMode } from '@/lib/orderingMode';
-import { NOT_NOW, contactState } from '@/lib/owner/members';
+import { NOT_NOW, NOT_TRACKED, STATUS, contactState, statusOf } from '@/lib/owner/members';
 import { getMenu } from '@/lib/petpooja';
 import { slugify } from '@/lib/photos';
 import { allChats, chatCode } from '@/lib/chats';
@@ -70,7 +70,7 @@ export default async function OwnerGuestPage({ params }: { params: Promise<{ id:
             <dl className="a-dl">{rows.filter(([, v]) => v).map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}</dl>
           </Card>
           {know === 'none' ? null : (
-            <Card title="Member profile" side={STAGE[habits.stage]}>
+            <Card title="Member profile" side={STATUS[statusOf(know, habits)]}>
               {know === 'on' ? (
                 <>
                   <dl className="a-dl">
@@ -98,7 +98,7 @@ export default async function OwnerGuestPage({ params }: { params: Promise<{ id:
                     </details>
                   ) : null}
                 </>
-              ) : <p className="a-dim">{know === 'off' ? 'They said no to visit history.' : 'Not asked about visit history yet. The app asks on their loyalty card and after they pay.'}</p>}
+              ) : <p className="a-dim">{NOT_TRACKED[know]}. {know === 'off' ? 'We keep none of their visits.' : 'The app asks on their loyalty card and after they pay. Visits are saved once they say yes.'}</p>}
               {reason ? (
                 <div style={{ marginTop: 16 }}><h3>{reason.why}</h3>
                   <ContactMember id={p.id} name={displayName(p)} message={reason.message} notNow={NOT_NOW[contact]} />
