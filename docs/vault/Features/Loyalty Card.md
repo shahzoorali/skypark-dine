@@ -14,7 +14,20 @@ Spend-based: every ₹1,000 paid through the app fills one cup; 5 cups unlock a 
 - Works for 12 h, while the table is still in the shared doc.
 
 ## Actions
-`claim` · `join` · `scratch` (gift → reward) · `redeem` (staff PIN `LOYALTY_STAFF_PIN`, 5 wrong tries per 15 min lockout) · `personal` (card back: name, birthday, socials) · `demo-spend` (pretend bill; on unless `LOYALTY_DEMO=off`, never when ordering is live).
+`claim` · `join` · `scratch` (gift → reward) · `redeem` (staff PIN `LOYALTY_STAFF_PIN`, 5 wrong tries per 15 min lockout) · `personal` (card back: name, socials; its birthday is saved to `profile.details.birthday`) · `demo-spend` (pretend bill; on unless `LOYALTY_DEMO=off`, never when ordering is live).
+
+## Birthday: one copy
+- The birthday (day + month, no year) lives only in `profile.details.birthday`, which also drives the birthday treat. `cardView` shows it on the card back and the card's Edit form changes that same value, with the picker shared with the [[Profile Journey]] (`components/DayMonth.tsx`).
+- Until 23 Dec 2026 the card kept its own `personal.birthday` (full date), never filled at signup, so Edit showed an empty birthday. Old stored values are ignored.
+
+## Card photo
+- Picking a photo opens `components/PhotoCropper.tsx`: drag to move, zoom 1-4x (slider, buttons, pinch), turn by 90 degrees, straighten up to 45 degrees either way, reset. No library.
+- Saved as a 320 px JPEG in localStorage (`sp_card_photo`), on that phone only. The original isn't kept, so adjusting again means picking the photo again.
+- The photo always covers the **circle**, not the square around it: a tilted photo can have white corners, so show it round.
+
+## Social profiles on the card back
+- `lib/socials.ts` (`cleanSocial`) is used by the form and the server: it takes an @name, a profile link (with share codes, with or without https) or shared text with a link, and keeps only the profile name. Links from another site and post/reel/company links are refused with a clear message.
+- Each field has **Open** (the app or site), **Paste** (reads the clipboard; the phone may ask first) and **Check it's you** (opens the profile). Why not a login: [[Social Profiles Are Pasted, Not Connected]].
 
 ## Risks
 - `LOYALTY_STAFF_PIN` is **not set on Amplify and not in the `amplify.yml` whitelist** → redeeming returns "Staff PIN is not set up yet" in production.

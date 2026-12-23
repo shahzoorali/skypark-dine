@@ -1,9 +1,12 @@
 'use client';
 
 import Link from 'next/link';
+import { DayMonth, type DM } from '@/components/DayMonth';
+import { loadPhoto, PhotoCropper } from '@/components/PhotoCropper';
 import { Wordmark } from '@/components/Wordmark';
 import { FoodIcon } from '@/components/FoodIcons';
 import { GoogleButton } from '@/components/Guest';
+import { cleanSocial, socials, type SocialKey } from '@/lib/socials';
 import { claimDone, claimDue } from '@/lib/visit';
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 
@@ -31,7 +34,7 @@ interface CardView {
   rewardsRedeemed?: number;
 }
 
-interface Personal { name?: string; birthday?: string; instagram?: string; x?: string; linkedin?: string }
+interface Personal { name?: string; birthday?: DM; instagram?: string; x?: string; linkedin?: string }
 
 const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 
@@ -367,28 +370,9 @@ function usePhoto(): [string | null, (v: string | null) => void] {
   return [photo, set];
 }
 
-/** Square-crops and shrinks a picked photo so it fits comfortably on the phone. */
-function shrinkPhoto(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      const size = 320;
-      const side = Math.min(img.naturalWidth, img.naturalHeight);
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = size;
-      canvas.getContext('2d')!.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
-      URL.revokeObjectURL(url);
-      resolve(canvas.toDataURL('image/jpeg', 0.82));
-    };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad image')); };
-    img.src = url;
-  });
-}
-
-function birthdayText(iso?: string) {
-  if (!iso) return '';
-  return new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' });
+function birthdayText({ day, month }: DM) {
+  // 2000 is a leap year, so 29 February works.
+  return new Date(2000, month - 1, day).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' });
 }
 
 function initials(name?: string) {
@@ -396,15 +380,15 @@ function initials(name?: string) {
 }
 
 const SOCIALS = [
-  { key: 'instagram', label: 'Instagram', url: (h: string) => `https://instagram.com/${h}`, path: 'M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zm5 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm5.5-1.5h.01' },
-  { key: 'x', label: 'X', url: (h: string) => `https://x.com/${h}`, path: 'M4 4l16 16M20 4L4 20' },
-  { key: 'linkedin', label: 'LinkedIn', url: (h: string) => `https://www.linkedin.com/in/${h}`, path: 'M4 9h4v11H4zM6 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM10 9h4v1.6c.6-1 1.9-1.8 3.4-1.8 3 0 3.6 2 3.6 4.6V20h-4v-5.6c0-1.3 0-3-1.8-3s-2.2 1.4-2.2 2.9V20h-4z' },
+  { key: 'instagram', path: 'M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zm5 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm5.5-1.5h.01' },
+  { key: 'x', path: 'M4 4l16 16M20 4L4 20' },
+  { key: 'linkedin', path: 'M4 9h4v11H4zM6 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM10 9h4v1.6c.6-1 1.9-1.8 3.4-1.8 3 0 3.6 2 3.6 4.6V20h-4v-5.6c0-1.3 0-3-1.8-3s-2.2 1.4-2.2 2.9V20h-4z' },
 ] as const;
 
 function CardBack({ code, personal, shown, onFlip, onEdit }: { code: string; personal: Personal; shown: boolean; onFlip: () => void; onEdit: () => void }) {
   const [photo] = usePhoto();
-  const socials = SOCIALS.filter(s => personal[s.key]);
-  const empty = !personal.name && !personal.birthday && socials.length === 0 && !photo;
+  const shownSocials = SOCIALS.filter(s => personal[s.key]);
+  const empty = !personal.name && !personal.birthday && shownSocials.length === 0 && !photo;
   return (
     <div className="lcard lcard--back lflip__face lflip__back" inert={!shown || undefined} aria-hidden={!shown || undefined}>
       <div className="lcard__top">
@@ -419,10 +403,10 @@ function CardBack({ code, personal, shown, onFlip, onEdit }: { code: string; per
         <span className="lback__id">
           <span className="lback__name">{personal.name || (empty ? 'Make it yours' : 'Skypark member')}</span>
           {personal.birthday ? <span className="lback__bday">🎂 {birthdayText(personal.birthday)}</span> : empty ? <span className="lback__bday">Add a photo, birthday and socials</span> : null}
-          {socials.length ? (
+          {shownSocials.length ? (
             <span className="lback__socials">
-              {socials.map(s => (
-                <a key={s.key} href={s.url(personal[s.key]!)} target="_blank" rel="noopener noreferrer" aria-label={`${s.label}: ${personal[s.key]}`}>
+              {shownSocials.map(s => (
+                <a key={s.key} href={socials[s.key].url(personal[s.key]!)} target="_blank" rel="noopener noreferrer" aria-label={`${socials[s.key].label}: ${personal[s.key]}`}>
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={s.path} /></svg>
                 </a>
               ))}
@@ -445,11 +429,13 @@ function PersonalEditor({ personal, busy, error, onSave, onCancel }: { personal:
   const [photo, setPhoto] = usePhoto();
   const [form, setForm] = useState<Personal>(personal);
   const [photoError, setPhotoError] = useState('');
-  const field = (key: keyof Personal) => ({
+  const [picked, setPicked] = useState<HTMLCanvasElement | null>(null);
+  const field = (key: 'name') => ({
     value: form[key] ?? '',
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => setForm(f => ({ ...f, [key]: e.target.value })),
   });
   return (
+    <>
     <form className="lcard__pin ledit" onSubmit={e => { e.preventDefault(); onSave(form); }}>
       <div className="ledit__photo">
         <span className="lback__photo">
@@ -466,7 +452,7 @@ function PersonalEditor({ personal, busy, error, onSave, onCancel }: { personal:
               const file = e.target.files?.[0];
               e.target.value = '';
               if (!file) return;
-              try { setPhoto(await shrinkPhoto(file)); setPhotoError(''); } catch { setPhotoError('Could not read that picture.'); }
+              try { setPicked(await loadPhoto(file)); setPhotoError(''); } catch { setPhotoError('Could not read that picture.'); }
             }}
           />
         </label>
@@ -475,16 +461,79 @@ function PersonalEditor({ personal, busy, error, onSave, onCancel }: { personal:
       {photoError ? <p className="lcard__msg lcard__msg--error">{photoError}</p> : null}
       <p className="dish__note">Your photo stays on this phone only.</p>
       <label className="field"><span>Name</span><input maxLength={40} autoComplete="name" {...field('name')} /></label>
-      <label className="field"><span>Birthday</span><input type="date" max={new Date().toISOString().slice(0, 10)} {...field('birthday')} /></label>
-      <label className="field"><span>Instagram</span><input placeholder="@handle" autoCapitalize="none" {...field('instagram')} /></label>
-      <label className="field"><span>X</span><input placeholder="@handle" autoCapitalize="none" {...field('x')} /></label>
-      <label className="field"><span>LinkedIn</span><input placeholder="profile name or link" autoCapitalize="none" {...field('linkedin')} /></label>
+      <div className="field"><span>Birthday</span><DayMonth label="Birthday" value={form.birthday} onChange={birthday => setForm(f => ({ ...f, birthday }))} /></div>
+      {SOCIALS.map(s => (
+        <SocialField key={s.key} social={s.key} value={form[s.key] ?? ''} onChange={v => setForm(f => ({ ...f, [s.key]: v }))} />
+      ))}
       {error ? <p className="lcard__msg lcard__msg--error" role="status">{error}</p> : null}
       <div className="consent__actions">
         <button type="submit" className="btn-primary" disabled={busy}>Save</button>
         <button type="button" className="btn-outline" onClick={onCancel}>Cancel</button>
       </div>
     </form>
+    {picked ? <PhotoCropper photo={picked} onDone={url => { setPhoto(url); setPicked(null); }} onCancel={() => setPicked(null)} /> : null}
+    </>
+  );
+}
+
+/** Where "Open" sends a guest to find their own profile. */
+const OPEN_AT: Record<SocialKey, string> = {
+  instagram: 'https://www.instagram.com/',
+  x: 'https://x.com/home',
+  linkedin: 'https://www.linkedin.com/in/me/',
+};
+
+/** One social profile: type a name, or copy the profile link in the app and tap Paste. */
+function SocialField({ social, value, onChange }: { social: SocialKey; value: string; onChange: (v: string) => void }) {
+  const id = useId();
+  const [note, setNote] = useState('');
+  const { label, url } = socials[social];
+  const { handle } = cleanSocial(social, value);
+
+  /** Shortens a link to the profile name; keeps the text if it isn't a profile. */
+  function accept(text: string) {
+    const result = cleanSocial(social, text);
+    setNote(result.error ?? '');
+    if (result.handle !== undefined) onChange(result.handle);
+  }
+
+  async function paste() {
+    let text = '';
+    try { text = await navigator.clipboard.readText(); } catch {
+      setNote('Your browser blocked Paste. Press and hold the box, then choose Paste.');
+      return;
+    }
+    if (!text.trim()) setNote(`Nothing copied yet. Copy your profile link in ${label} first.`);
+    else accept(text);
+  }
+
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <div className="social">
+        <input
+          id={id}
+          placeholder={social === 'linkedin' ? 'Paste your profile link' : '@name or profile link'}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          autoComplete="off"
+          value={value}
+          onChange={e => { onChange(e.target.value); setNote(''); }}
+          onBlur={e => accept(e.target.value)}
+          aria-describedby={`${id}-help`}
+        />
+        <button type="button" className="btn-outline social__paste" onClick={paste} aria-label={`Paste ${label} link`}>Paste</button>
+      </div>
+      <div id={`${id}-help`} className="social__help">
+        {note ? <p className="social__note" role="status">{note}</p> : null}
+        {handle ? (
+          <a href={url(handle)} target="_blank" rel="noopener noreferrer">Check it’s you: {social === 'linkedin' ? handle : `@${handle}`} ↗</a>
+        ) : (
+          <><a href={OPEN_AT[social]} target="_blank" rel="noopener noreferrer">Open {label} ↗</a><span>Copy your profile link, then tap Paste.</span></>
+        )}
+      </div>
+    </div>
   );
 }
 

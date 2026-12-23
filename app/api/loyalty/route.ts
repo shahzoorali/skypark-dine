@@ -4,6 +4,7 @@ import {
   CONSENT_COOKIE, GUEST_COOKIE, type GuestProfile, type LoyaltyCard,
   guestStore,
 } from '@/lib/guests';
+import { applyDetails } from '@/lib/profile';
 import { isComplete } from '@/lib/profileCore';
 import { claimCode, claimPayments } from '@/lib/orders';
 import { loadOrderingMode } from '@/lib/orderingMode';
@@ -123,7 +124,13 @@ export async function POST(request: Request) {
   if (body.action === 'personal') {
     const personal = cleanPersonal((body as { personal?: unknown }).personal);
     if (typeof personal === 'string') return Response.json({ error: personal }, { status: 400 });
+    const birthday = (body as { personal?: { birthday?: unknown } }).personal?.birthday;
     return change(id, (card, profile) => {
+      // Same birthday as the profile journey. Pages opened before this change send text here: ignored.
+      if (birthday && typeof birthday === 'object') {
+        const error = applyDetails(profile, { birthday });
+        if (error) return { error, status: 400 };
+      }
       card.personal = personal;
       return { card: view(profile) };
     });

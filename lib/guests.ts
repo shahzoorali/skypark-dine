@@ -140,8 +140,6 @@ export interface LoyaltyCard {
 
 export interface CardPersonal {
   name?: string;
-  /** YYYY-MM-DD */
-  birthday?: string;
   instagram?: string;
   x?: string;
   linkedin?: string;
