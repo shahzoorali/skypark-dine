@@ -4,6 +4,9 @@ import { OrderError, checkTable, cleanTable, placeOrder, viewFor } from '@/lib/o
 import { HERE_COOKIE, loadGeoLock, passed } from '@/lib/geoLock';
 import { liveConfigFor } from '@/lib/live';
 import { CONSENT_COOKIE, GUEST_COOKIE, guestStore, recordOrder } from '@/lib/guests';
+import { noteVisit } from '@/lib/member';
+import { orderingMode } from '@/lib/orderingMode';
+import { openSessionFor } from '@/lib/orders/store';
 import { slugify } from '@/lib/photos';
 import { throttle } from '@/lib/throttle';
 import type { KotItem } from '@/lib/orders/types';
@@ -64,9 +67,13 @@ async function rememberOrder(table: string, items: KotItem[]) {
   if (jar.get(CONSENT_COOKIE)?.value !== 'yes' || !id) return;
   const profile = await guestStore.get(id);
   if (!profile) return;
+  const session = await openSessionFor(table);
+  const live = (session?.mode ?? orderingMode()) === 'live';
   await guestStore.save(recordOrder(profile, {
     at: new Date().toISOString(),
     table,
     items: items.map(i => ({ id: i.id, slug: slugify(i.name), name: i.name, quantity: i.quantity, price: i.price })),
+    ...(live ? { live: true as const } : {}),
   }));
+  await noteVisit(id, 'order', table, session);
 }

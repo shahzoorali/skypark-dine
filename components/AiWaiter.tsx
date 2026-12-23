@@ -3,6 +3,8 @@
 import { outsideLinks } from '@/config/business';
 import Link from 'next/link';
 import { FoodIcon } from '@/components/FoodIcons';
+import { useGuest } from '@/components/Guest';
+import { memberPost } from '@/components/Member';
 import { OrderBar, useTableSession } from '@/components/Ordering';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -50,6 +52,9 @@ export function AiWaiter({
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const { hello, reload } = useGuest();
+  /** A food need heard in this chat: saved only if they say yes. */
+  const [need, setNeed] = useState<string>();
   const [memory, setMemory] = useState<'off' | 'ask' | 'on'>('off');
   const dialogRef = useRef<HTMLDialogElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
@@ -72,7 +77,7 @@ export function AiWaiter({
       sessionStorage.setItem(STORAGE_KEY, JSON.stringify(turns.slice(-20)));
     } catch {}
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
-  }, [turns, open]);
+  }, [turns, open, need, memory]); // the questions below the chat must be in view too
 
   useEffect(() => {
     if (open) dialogRef.current?.showModal();
@@ -122,7 +127,7 @@ export function AiWaiter({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'learn', chatId: chatId() }),
           keepalive: true,
-        }).catch(() => {});
+        }).then(r => r.json()).then(r => { if (r.needs?.[0]) setNeed(r.needs[0]); }).catch(() => {});
       }
     } catch (caught) {
       if ((caught as Error).name === 'AbortError') return;
@@ -142,6 +147,7 @@ export function AiWaiter({
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'consent', yes }),
     }).catch(() => {});
+    await reload(); // a member's visit to this table counts from their yes
   }
 
   function close() {
@@ -163,6 +169,7 @@ export function AiWaiter({
     try { sessionStorage.removeItem(CHAT_ID_KEY); } catch {}
     abortRef.current?.abort();
     setTurns([]);
+    setNeed(undefined);
     setError(undefined);
   }
 
@@ -202,7 +209,7 @@ export function AiWaiter({
             <div className="chat__log" ref={logRef} aria-live="polite">
               {turns.length === 0 ? (
                 <p className="chat__bubble chat__bubble--assistant">
-                  Hi! Tell me what you’re in the mood for, and I’ll suggest something from today’s menu.
+                  {hello ?? 'Hi! Tell me what you’re in the mood for, and I’ll suggest something from today’s menu.'}
                 </p>
               ) : null}
               {turns.map((turn, i) => (
@@ -229,12 +236,23 @@ export function AiWaiter({
                 </Fragment>
               ))}
               {error ? <p className="chat__error" role="alert">{error}</p> : null}
+              {need && !busy ? (
+                <div className="chat__memory">
+                  <strong>Shall I remember “{need}” for next time?</strong>
+                  <div>
+                    {[true, false].map(yes => (
+                      <button key={String(yes)} type="button" className={`chat__chip${yes ? ' chat__chip--yes' : ''}`}
+                        onClick={() => { setNeed(undefined); memberPost({ action: 'need', need, yes }).catch(() => setError('That didn’t save. You can add it on the Memory page.')); }}>{yes ? 'Yes, remember' : 'No'}</button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
               {memory === 'ask' && !busy ? (
                 <div className="chat__memory">
-                  <strong>🧠 Remember what you like for next time?</strong>
+                  <strong>🧠 Remember your visits and what you like for next time?</strong>
                   <div>
                     <button type="button" className="chat__chip chat__chip--yes" onClick={() => answerMemory(true)}>Yes, remember</button>
-                    <button type="button" className="chat__chip" onClick={() => answerMemory(false)}>Not now</button>
+                    <button type="button" className="chat__chip" onClick={() => answerMemory(false)}>No thanks</button>
                   </div>
                 </div>
               ) : null}

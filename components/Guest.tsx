@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import { FoodIcon } from '@/components/FoodIcons';
-import { addLinesToCart, useTableSession } from '@/components/Ordering';
-import { clearPastOrders } from '@/lib/visit';
+import { addLinesToCart, tableCode, useTableSession } from '@/components/Ordering';
+import { clearPastOrders, visitEnded } from '@/lib/visit';
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
 type Consent = 'yes' | 'no' | 'unset';
@@ -33,6 +33,10 @@ interface GuestState {
   googleSignIn?: boolean;
   account?: { email: string; name?: string; picture?: string };
   returning: boolean;
+  /** Loyalty member, and whether they said we may get to know them. */
+  member?: 'none' | 'ask' | 'on' | 'off';
+  /** The waiter's opening line for a member who comes back. */
+  hello?: string;
   favourites: string[];
   ratings: Record<string, 1 | -1>;
   toRate: { slug: string; name: string }[];
@@ -70,6 +74,8 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
         googleSignIn: Boolean(data.googleSignIn),
         account: data.account,
         returning: Boolean(data.returning),
+        member: data.member,
+        hello: data.hello,
         favourites: data.favourites ?? [],
         ratings: data.ratings ?? {},
         toRate: data.toRate ?? [],
@@ -86,6 +92,22 @@ export function GuestProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
   }, [load]);
+
+  // A member's phone on a table's link: note the visit, once per table and tab.
+  const { member } = state;
+  useEffect(() => {
+    if (member !== 'on') return;
+    const table = new URLSearchParams(location.search).get('table');
+    if (!table || visitEnded(table)) return;
+    // A scan is a fresh load. A phone reopening an old tab, maybe at home, is not a visit.
+    if ((performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type !== 'navigate') return;
+    const done = `skypark.here.${table}`;
+    try { if (Date.now() - Number(sessionStorage.getItem(done)) < 3 * 60 * 60 * 1000) return; } catch {}
+    fetch('/api/member', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'here', table, k: tableCode(table) }), keepalive: true })
+      .then(r => r.json())
+      .then(r => { if (r.ok) try { sessionStorage.setItem(done, String(Date.now())); } catch {} })
+      .catch(() => {});
+  }, [member]);
 
   const post = (body: object) =>
     fetch('/api/guest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true });

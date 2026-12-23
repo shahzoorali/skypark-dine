@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import { googleConfigured } from '@/lib/googleAuth';
+import { hello, knowState } from '@/lib/member';
 import { getMenu } from '@/lib/petpooja';
 import { slugify } from '@/lib/photos';
 import type { MenuItem } from '@/lib/menu';
@@ -65,6 +66,8 @@ export async function GET() {
     consent: 'yes',
     googleSignIn: googleConfigured(),
     account: profile.account ? { email: profile.account.email, name: profile.account.name, picture: profile.account.picture } : undefined,
+    member: knowState(profile),
+    hello: hello(profile, menu),
     returning: profile.visits > 1,
     visits: profile.visits,
     favourites: profile.favourites,

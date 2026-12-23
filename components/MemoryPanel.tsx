@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { GoogleButton } from '@/components/Guest';
+import type { MemberView } from '@/components/Member';
+import { MemberPanel } from '@/components/MemberPanel';
 
 type Fact = { id: string; text: string; kind: string; at: string };
 type View = { signedIn: boolean; state: 'off' | 'ask' | 'on'; facts: Fact[] };
@@ -16,11 +18,14 @@ async function send(body: object): Promise<View> {
 /** "What Skypark remembers about me": switch learning on/off, see and delete facts. */
 export function MemoryPanel() {
   const [view, setView] = useState<View>();
+  const [member, setMember] = useState<MemberView>();
+  const load = () => fetch('/api/memory').then(r => r.json()).then(setView).catch(() => {});
   useEffect(() => {
-    fetch('/api/memory').then(r => r.json()).then(setView).catch(() => {});
+    load();
+    fetch('/api/member').then(r => r.json()).then(setMember).catch(() => setMember({ state: 'none' }));
   }, []);
 
-  if (!view) return <p className="mem__loading">…</p>;
+  if (!view || !member) return <p className="mem__loading">…</p>;
   if (!view.signedIn) {
     return (
       <section className="mem">
@@ -32,9 +37,12 @@ export function MemoryPanel() {
   }
 
   const on = view.state === 'on';
+  // Loyalty members have one switch for everything, plus their visits and food needs.
+  const isMember = member.state !== 'none';
   return (
     <section className="mem">
-      <h1 className="mem__title">🧠 What I remember</h1>
+      <h1 className="mem__title">{isMember ? 'What we know about you' : '🧠 What I remember'}</h1>
+      {isMember ? <><MemberPanel view={member} onChange={v => { setMember(v); load(); }} />{on ? <h2 className="mem__h">From your chats with the waiter</h2> : null}</> : <>
       <p className="mem__big">{on ? 'I learn what you like from our chats, so next time is easier.' : 'Memory is off. I only use your profile.'}</p>
 
       <button
@@ -47,6 +55,7 @@ export function MemoryPanel() {
         {on ? 'Remembering' : 'Turn on memory'}
       </button>
       {on ? null : <p className="mem__note">Turning it off deletes everything below.</p>}
+      </>}
 
       {on ? (
         view.facts.length ? (
@@ -69,7 +78,7 @@ export function MemoryPanel() {
           <p className="mem__empty">Nothing yet. Chat with me about what you like!</p>
         )
       ) : null}
-      <p className="mem__note">Never shared. Allergies and diet come only from your profile.</p>
+      <p className="mem__note">Never sold or shared for advertising. Allergies and diet come only from your profile.</p>
     </section>
   );
 }

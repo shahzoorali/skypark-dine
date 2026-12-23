@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { bedrock, billedModel } from '@/lib/bedrock';
 import { aiSettings, takesTemperature } from '@/lib/aiSettings';
 import { giftThresholdPaise } from '@/config/loyalty';
+import { NEEDS, isMember, needsToOffer, safeFact, setKnow } from '@/lib/member';
 import { guestStore, type GuestMemory, type GuestProfile, type MemoryKind } from '@/lib/guests';
 
 /**
@@ -71,14 +72,16 @@ const LEARN_PROMPT = `You keep a short memory about one guest of Skypark Cafe fo
 
 Save only things the GUEST said or clearly showed about themselves: tastes (spice, flavours, ingredients they love or avoid), drinks, habits (who they come with, when, how hungry), occasions with a date they mentioned, and feedback about dishes or service. Never save what the waiter already knew or said from the profile (name, birthday, anniversary, loyalty) or what the waiter suggested unless the guest agreed or reacted. Never save allergies or diet (the profile holds those), health, religion, politics, money, relationships beyond an occasion, or anything about other people's personal details. No guesses.
 
+Separately, if the GUEST says they themselves are cutting down on or avoiding something in their food, list what matches in "needs", using only these exact words: ${NEEDS.join(', ')}. The food need only; never write an illness anywhere, pregnancy or medical reason anywhere, not even in a fact, and don't repeat the need as a fact. We ask the guest before saving it.
+
 Each fact: under 80 characters, third person, no name ("Loves smoky, spicy starters", "Comes with colleagues on weekday lunches", "Found the Alfredo pasta too salty in Dec 2026").
 If the chat contradicts or updates a saved fact, put its id in "forget" and add the corrected fact. If the chat confirms a saved fact, put its id in "confirm".
 Most chats teach nothing new: then return empty lists.
 
 Reply with JSON only:
-{"add":[{"text":"...","kind":"taste|habit|occasion|feedback|preference","confidence":0.5-0.9}],"confirm":["id"],"forget":["id"]}`;
+{"add":[{"text":"...","kind":"taste|habit|occasion|feedback|preference","confidence":0.5-0.9}],"confirm":["id"],"forget":["id"],"needs":[]}`;
 
-type Learned = { add?: { text?: unknown; kind?: unknown; confidence?: unknown }[]; confirm?: unknown[]; forget?: unknown[] };
+type Learned = { add?: { text?: unknown; kind?: unknown; confidence?: unknown }[]; confirm?: unknown[]; forget?: unknown[]; needs?: unknown };
 
 function parseJson(text: string): Learned | undefined {
   const start = text.indexOf('{'), end = text.lastIndexOf('}');
@@ -95,7 +98,7 @@ export function applyLearned(memory: GuestMemory, learned: Learned, now = new Da
     confirm.has(f.id) ? { ...f, seen: f.seen + 1, at, confidence: Math.min(0.95, f.confidence + 0.1) } : f);
   for (const raw of (learned.add ?? []).slice(0, 3)) {
     const text = typeof raw.text === 'string' ? raw.text.trim().replace(/\s+/g, ' ').slice(0, 100) : '';
-    if (text.length < 4) continue;
+    if (text.length < 4 || !safeFact(text, learned.needs)) continue;
     const kind = KINDS.includes(raw.kind as MemoryKind) ? (raw.kind as MemoryKind) : 'preference';
     const confidence = typeof raw.confidence === 'number' ? Math.max(0.3, Math.min(0.9, raw.confidence)) : 0.6;
     const same = facts.find(f => f.text.toLowerCase() === text.toLowerCase());
@@ -109,10 +112,10 @@ export function applyLearned(memory: GuestMemory, learned: Learned, now = new Da
   return { ...memory, facts: facts.slice(0, MAX_FACTS), learnedAt: at };
 }
 
-/** The silent pass after a chat reply. Safe to fail. */
-export async function learnFromChat(guestId: string, turns: { role: 'user' | 'assistant'; text: string }[]) {
+/** The silent pass after a chat reply. Safe to fail. Returns a food need to ask the member about. */
+export async function learnFromChat(guestId: string, turns: { role: 'user' | 'assistant'; text: string }[]): Promise<string[]> {
   const profile = await guestStore.get(guestId);
-  if (!profile || memoryState(profile) !== 'on') return;
+  if (!profile || memoryState(profile) !== 'on') return [];
   const saved = profile.memory?.facts ?? [];
   const chat = turns.slice(-6).map(t => `${t.role === 'user' ? 'GUEST' : 'WAITER'}: ${t.text}`).join('\n');
   const modelId = (await aiSettings()).memoryModel;
@@ -127,14 +130,18 @@ export async function learnFromChat(guestId: string, turns: { role: 'user' | 'as
   }));
   const text = result.output?.message?.content?.map(c => c.text ?? '').join('') ?? '';
   const learned = parseJson(text);
-  if (!learned || (!learned.add?.length && !learned.forget?.length && !learned.confirm?.length)) return;
+  if (!learned) return [];
+  const offer = needsToOffer(profile, learned.needs);
+  if (!learned.add?.length && !learned.forget?.length && !learned.confirm?.length) return offer;
   await guestStore.update(guestId, p => {
     if (memoryState(p) !== 'on') return; // switched off meanwhile
     p.memory = applyLearned(p.memory ?? { facts: [] }, learned);
   });
+  return offer;
 }
 
 export function setConsent(p: GuestProfile, yes: boolean) {
+  if (isMember(p)) return setKnow(p, yes); // members have one switch for memory, visits and habits
   // Saying no also wipes what was learned.
   p.memory = { consent: { yes, at: new Date().toISOString() }, facts: yes ? p.memory?.facts ?? [] : [] };
 }

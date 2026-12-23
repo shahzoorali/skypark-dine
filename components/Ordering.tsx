@@ -112,7 +112,7 @@ function publish(next: SessionView) {
 /* ── Table code from the QR (?table=11&k=…), kept on this phone for the visit ── */
 
 const KEY_STORE = 'skypark.tablekey.';
-function tableCode(table: string): string | undefined {
+export function tableCode(table: string): string | undefined {
   try {
     const params = new URLSearchParams(location.search);
     const fromUrl = params.get('table') === table ? params.get('k') : null;
@@ -725,7 +725,7 @@ export function OrderBar({ table }: { table?: string }) {
             {busy ? 'Opening payment…' : split > 1 && sharePaise < leftPaise ? `Pay my share · ${rupees(sharePaise / 100)}` : `Pay ${rupees(leftPaise / 100)}`}
           </button>
           {SPLIT_BILLS && split > 1 ? <p className="order__fine">Everyone opens this page on their own phone and pays their share. The table is settled once it adds up.</p> : null}
-          <p className="order__fine">UPI, card or netbanking. Or pay at the counter.</p>
+          <p className="order__fine">UPI, card or netbanking. Paying here fills your loyalty cups; the counter doesn’t.</p>
         </>
       );
   };

@@ -4,6 +4,9 @@ import { Fragment } from 'react';
 import { notFound } from 'next/navigation';
 import { requireOwner } from '@/lib/owner/auth';
 import { guestStore } from '@/lib/guests';
+import { COMPANY, STAGE, bringBack, insight, knowState, syncVisits } from '@/lib/member';
+import { loadOrderingMode } from '@/lib/orderingMode';
+import { NOT_NOW, contactState } from '@/lib/owner/members';
 import { getMenu } from '@/lib/petpooja';
 import { slugify } from '@/lib/photos';
 import { allChats, chatCode } from '@/lib/chats';
@@ -11,7 +14,7 @@ import { isComplete } from '@/lib/profileCore';
 import { cardRupees, displayName, maskPhone } from '@/lib/owner/guests';
 import { logView } from '@/lib/owner/log';
 import { person, plural, rupees, when } from '@/lib/owner/format';
-import { ForgetGuest, LoyaltyAdjust, PhoneReveal } from '@/components/admin/actions';
+import { ContactMember, ForgetGuest, LoyaltyAdjust, PhoneReveal } from '@/components/admin/actions';
 import { Card, Page, Pill } from '@/components/admin/ui';
 
 export const metadata: Metadata = { title: 'Guest — Skypark admin', robots: { index: false, follow: false } };
@@ -23,8 +26,11 @@ const HISTORY: Record<string, string> = { spend: 'Spend', gift: 'Gift unlocked',
 export default async function OwnerGuestPage({ params }: { params: Promise<{ id: string }> }) {
   const admin = await requireOwner('manager');
   const { id } = await params;
-  const p = await guestStore.get(id);
-  if (!p) notFound();
+  const found = await guestStore.get(id);
+  if (!found) notFound();
+  await loadOrderingMode();
+  const p = await syncVisits(found).catch(() => found);
+  const know = knowState(p), habits = insight(p), reason = know === 'none' ? undefined : bringBack(p), contact = contactState(p);
   await logView(admin.email, 'viewed guest', `${displayName(p)} (${p.id.slice(0, 8)})`);
 
   const [menu, chats] = await Promise.all([getMenu().catch(() => undefined), allChats()]);
@@ -63,6 +69,43 @@ export default async function OwnerGuestPage({ params }: { params: Promise<{ id:
           <Card title="About">
             <dl className="a-dl">{rows.filter(([, v]) => v).map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}</dl>
           </Card>
+          {know === 'none' ? null : (
+            <Card title="Member profile" side={STAGE[habits.stage]}>
+              {know === 'on' ? (
+                <>
+                  <dl className="a-dl">
+                    {([
+                      ['Visits', habits.visits],
+                      ['Comes every', habits.rhythm ? plural(habits.rhythm, 'day') : 'Known after three visits'],
+                      ['Usually', [habits.weekday, habits.time].filter(Boolean).join(', ')],
+                      ['Usual order', habits.usual.map(u => u.name).join(', ')],
+                      ['Comes with', habits.company && COMPANY[habits.company]],
+                      ['Table', habits.table],
+                      ['Average bill', habits.avgBill && rupees(habits.avgBill)],
+                      ['Paid in the app', habits.paid ? rupees(habits.paid) : null],
+                      ['Food needs', p.member?.needs?.map(n => n.need).join(', ')],
+                    ] as [string, React.ReactNode][]).filter(([, v]) => v).map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}
+                  </dl>
+                  {p.member?.needs?.length ? <p className="a-dim a-small">Food needs are for serving them well. Don’t mention them in messages.</p> : null}
+                  {p.member?.visits?.length ? (
+                    <details><summary>Visits</summary>
+                      <ul className="a-time">
+                        {p.member.visits.slice(0, 20).map(v => (
+                          <li key={v.id}><span className="a-dim">{when(v.at)}</span><span>Table {v.table}{v.bill ? `, bill ${rupees(v.bill)}` : ''}{v.paid ? `, paid ${rupees(v.paid)}` : ''}{v.test ? ' (test, not counted)' : ''}
+                            <span className="a-item__sub">{[v.company && COMPANY[v.company], v.mine?.length ? `Had ${v.items?.filter(i => v.mine!.includes(i.slug)).map(i => i.name).join(', ')}` : v.items?.length ? `Table had ${v.items.map(i => i.name).join(', ')}` : ''].filter(Boolean).join('. ')}</span></span></li>
+                        ))}
+                      </ul>
+                    </details>
+                  ) : null}
+                </>
+              ) : <p className="a-dim">{know === 'off' ? 'They said no to visit history.' : 'Not asked about visit history yet. The app asks on their loyalty card and after they pay.'}</p>}
+              {reason ? (
+                <div style={{ marginTop: 16 }}><h3>{reason.why}</h3>
+                  <ContactMember id={p.id} name={displayName(p)} message={reason.message} notNow={NOT_NOW[contact]} />
+                </div>
+              ) : null}
+            </Card>
+          )}
           <Card title="Orders" side={p.orders?.length ? plural(p.orders.length, 'order') : undefined}>
             {p.orders?.length ? (
               <ul className="a-time">

@@ -2,6 +2,7 @@ import { ConverseStreamCommand, type Message } from '@aws-sdk/client-bedrock-run
 import { bedrock, billedModel } from '@/lib/bedrock';
 import { FIRST_WORD_MS, REPLY_TOKENS, aiSettings, effortFields, menuCachePoint, plainText } from '@/lib/aiSettings';
 import { getWaiterNotes, logExchange, validChatId, type ChatTurn } from '@/lib/chats';
+import { describeMember, nextQuestion } from '@/lib/member';
 import { knownGuest, memoryState, type MemoryState } from '@/lib/memory';
 import { loadOrderingMode, orderingMode } from '@/lib/orderingMode';
 import { getMenu } from '@/lib/petpooja';
@@ -85,9 +86,20 @@ export async function POST(request: Request) {
     }
   }
 
+  // Loyalty members who said yes: habits, food needs, and one small question per visit.
+  const aboutMember = profile ? describeMember(profile, menu) : null;
+  const question = profile && turns.length === 1 ? nextQuestion(profile) : undefined;
+  if (question) {
+    await guestStore.update(profile!.id, p => {
+      if (p.member?.consent?.yes) (p.member.asked ??= {})[question.key] = new Date().toISOString();
+    }).catch(error => console.error('[waiter] question', error));
+  }
+
   const context = [
     known,
+    aboutMember,
     guestNote,
+    question ? `After answering, end this reply with one short, friendly question: ${question.ask}. Ask nothing else.` : null,
     `Current time in Hyderabad: ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', hour: 'numeric', minute: '2-digit' })}.`,
     table ? `The guest is at table ${table}.` : null,
     table && orderingMode() !== 'off'

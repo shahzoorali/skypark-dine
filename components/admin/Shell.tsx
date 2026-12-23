@@ -18,6 +18,7 @@ const GROUPS: { name?: string; items: Item[] }[] = [
   ] },
   { name: 'Guests', items: [
     { href: '/owner/guests', label: 'Guests', icon: 'guests', min: 'manager', words: 'loyalty phone customers' },
+    { href: '/owner/members', label: 'Members', icon: 'members', min: 'manager', words: 'loyalty bring back regulars slipping birthday message' },
     { href: '/owner/reviews', label: 'Reviews', icon: 'reviews', min: 'manager', words: 'stars publish hide' },
     { href: '/owner/chats', label: 'AI chats', icon: 'chats', min: 'manager', words: 'waiter questions ratings' },
   ] },

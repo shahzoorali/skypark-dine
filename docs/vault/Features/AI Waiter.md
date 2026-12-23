@@ -16,6 +16,9 @@
 - After each reply the chat UI calls `POST /api/memory {action: "learn", chatId}`, which runs `learnFromChat` on the saved chat (Amplify does **not** run `after()` work, so nothing may run after the response): Kimi K2.5 (`moonshotai.kimi-k2.5`, on-demand, Mumbai) reads the last 6 turns + saved facts and returns JSON add/confirm/forget. Max 3 new facts per chat, 40 kept, weak facts fade after ~6 months. It never saves allergies, diet, health, religion, money, or profile facts.
 - Guests see, delete or switch it off at `/memory` (`components/MemoryPanel.tsx`, `app/api/memory/route.ts`). Switching off wipes the facts.
 
+- Loyalty members: see [[Member Profiles]] for habits, food needs and the greeting. Members have one switch for memory and visits.
+- Health: `WAITER_INSTRUCTIONS` forbid medical advice; the memory job never writes an illness.
+
 ## Next levels (not built)
 3 predict next order, 4 cart building / call staff tools, 5 learn from outcomes. See the brainstorm in session history.
 

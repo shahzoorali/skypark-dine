@@ -2,12 +2,15 @@ import { NextResponse } from 'next/server';
 import { adminWith } from '@/lib/owner/auth';
 import { guestStore } from '@/lib/guests';
 import { adjustLoyalty, displayName } from '@/lib/owner/guests';
+import { bringBack, isMember, justContacted, recentContacts, CONTACTS_PER_30_DAYS } from '@/lib/member';
 import { logAdmin } from '@/lib/owner/log';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * {action: 'reveal', id}                                  manager+ → { phone }   (logged)
+ * {action: 'contact', id}                                 manager+ → { phone }   (member who agreed to offers; two in 30 days; logged)
+ * {action: 'stopOffers', id}                              manager+
  * {action: 'spend', id, rupees, reason}                   manager+
  * {action: 'reward', id, change: 1 | -1, reason}          manager+
  * {action: 'forget', id, confirm: <guest name>}           owner
@@ -28,6 +31,26 @@ export async function POST(request: Request) {
       if (!phone) return NextResponse.json({ error: 'No phone number.' }, { status: 404 });
       await logAdmin(admin.email, 'revealed phone', who);
       return NextResponse.json({ phone });
+    }
+    case 'contact': {
+      const result = await guestStore.update<{ phone: string } | { error: string }>(id, p => {
+        const phone = p.details?.phone?.e164;
+        if (!isMember(p) || !phone) return { error: 'This is only for loyalty members.' };
+        if (p.details?.offersConsent?.yes !== true) return { error: 'They haven’t agreed to offers.' };
+        if (recentContacts(p).length >= CONTACTS_PER_30_DAYS) return { error: 'They have had two messages in the last 30 days.' };
+        if (justContacted(p)) return { error: 'They were messaged in the last 7 days.' };
+        const m = (p.member ??= {});
+        m.contacts = [...(m.contacts ?? []), { at: new Date().toISOString(), by: admin.email, reason: bringBack(p)?.why ?? 'Message' }].slice(-24);
+        return { phone };
+      });
+      if (!result || 'error' in result) return NextResponse.json({ error: result?.error ?? 'Guest not found.' }, { status: 409 });
+      await logAdmin(admin.email, 'messaged member', who);
+      return NextResponse.json(result);
+    }
+    case 'stopOffers': {
+      await guestStore.update(id, p => { (p.details ??= {}).offersConsent = { yes: false, at: new Date().toISOString() }; });
+      await logAdmin(admin.email, 'stopped offers for', who);
+      return NextResponse.json({ ok: true });
     }
     case 'spend':
     case 'reward': {

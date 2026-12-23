@@ -19,6 +19,8 @@ import { deleteDoc, listDocs, readDoc, updateDoc } from '@/lib/docStore';
 import { randomUUID } from 'node:crypto';
 import { giftThresholdPaise } from '@/config/loyalty';
 const loyaltyGiftPaise = () => giftThresholdPaise;
+import { fits } from '@/lib/foodFit';
+import type { MemberData } from '@/lib/member';
 import type { Menu, MenuItem } from '@/lib/menu';
 import { slugify } from '@/lib/photos';
 
@@ -36,6 +38,8 @@ export interface PastOrder {
   table: string;
   items: { id: string; slug: string; name: string; quantity: number; price: number }[];
   total: number;
+  /** Went to the kitchen. Orders without this were made in test mode and say nothing about taste. */
+  live?: true;
 }
 
 const MAX_ORDERS = 50;
@@ -66,6 +70,8 @@ export interface GuestProfile {
   waLookups?: string[];
   /** What the AI waiter has learned (lib/memory.ts). Only with the guest's yes. */
   memory?: GuestMemory;
+  /** Loyalty members who said yes: visits, habits, food needs (lib/member.ts). */
+  member?: MemberData;
 }
 
 export type MemoryKind = 'taste' | 'habit' | 'occasion' | 'feedback' | 'preference';
@@ -239,7 +245,7 @@ export const guestStore: GuestStore = {
 };
 
 /** Changed only through update() (atomic); a whole-profile save never rolls them back. */
-const UPDATE_ONLY = ['loyalty', 'details', 'phoneCheck', 'waLookups', 'account', 'memory'] as const;
+const UPDATE_ONLY = ['loyalty', 'details', 'phoneCheck', 'waLookups', 'account', 'memory', 'member'] as const;
 
 /** Writes a whole profile; never rolls back the UPDATE_ONLY fields saved in the meantime. */
 function writeProfile(profile: GuestProfile): Promise<void> {
@@ -359,6 +365,8 @@ export function toRate(profile: GuestProfile): { slug: string; name: string }[] 
   return visit.items.filter(i => !profile.ratings?.[i.slug]).map(i => ({ slug: i.slug, name: i.name }));
 }
 
+const realOrders = (p: GuestProfile) => (p.orders ?? []).filter(o => o.live);
+
 const SPICY = /peri|schezwan|szechuan|chil+i|spicy|hot|jalape|tandoori|masala|kolhapuri|pepper|sriracha|naga|mirchi/i;
 
 /**
@@ -370,7 +378,7 @@ export function scores(profile: GuestProfile, now = Date.now()): Map<string, num
   const out = new Map<string, number>();
   const add = (slug: string, by: number) => out.set(slug, (out.get(slug) ?? 0) + by);
   for (const [slug, score] of Object.entries(profile.interest)) add(slug, score);
-  for (const order of profile.orders ?? []) {
+  for (const order of realOrders(profile)) {
     const fade = Math.pow(0.5, (now - Date.parse(order.at)) / (45 * DAY_MS));
     for (const item of order.items) add(item.slug, 4 * Math.min(item.quantity, 3) * fade + 1);
   }
@@ -421,7 +429,7 @@ export function taste(profile: GuestProfile, menu: Menu): Taste {
     else mild += score;
   }
   const visits = new Map<string, number>();
-  for (const order of profile.orders ?? []) {
+  for (const order of realOrders(profile)) {
     const day = order.at.slice(0, 10);
     visits.set(day, (visits.get(day) ?? 0) + order.total);
   }
@@ -432,7 +440,7 @@ export function taste(profile: GuestProfile, menu: Menu): Taste {
     spice: spicy + mild < 8 ? undefined : spicy / (spicy + mild) > 0.5 ? 'spicy' : spicy / (spicy + mild) < 0.15 ? 'mild' : undefined,
     avgSpend: spend.length ? Math.round(spend.reduce((a, b) => a + b, 0) / spend.length) : undefined,
     avoid: Object.entries(profile.ratings ?? {}).filter(([, r]) => r === -1).map(([slug]) => slug),
-    orderCount: profile.orders?.length ?? 0,
+    orderCount: realOrders(profile).length,
   };
 }
 
@@ -453,12 +461,13 @@ export function recommend(profile: GuestProfile, menu: Menu): Recommendations {
     slugs.filter(slug => !avoid.has(slug)).map(slug => bySlug.get(slug)?.item).filter((item): item is MenuItem => Boolean(item));
 
   const favourites = pick(profile.favourites);
+  const suits = (item: MenuItem) => fits(item, bySlug.get(slugify(item.name))!.section, profile.details);
   const usual = pick(
     [...score.entries()]
       .filter(([slug, s]) => s >= 2 && !profile.favourites.includes(slug))
       .sort((a, b) => b[1] - a[1])
       .map(([slug]) => slug),
-  ).filter(item => item.inStock).slice(0, 6);
+  ).filter(item => item.inStock && suits(item)).slice(0, 6);
 
   // New dishes from the sections they like, nearest their taste first.
   const seen = new Set(score.keys());
@@ -467,7 +476,7 @@ export function recommend(profile: GuestProfile, menu: Menu): Recommendations {
     const category = menu.categories.find(c => c.name === section);
     for (const item of category?.items ?? []) {
       const slug = slugify(item.name);
-      if (!item.inStock || seen.has(slug)) continue;
+      if (!item.inStock || seen.has(slug) || !suits(item)) continue;
       if (t.likelyVeg && item.diet !== 'veg') continue;
       let fit = 3 - rank;
       const isSpicy = SPICY.test(`${item.name} ${item.description ?? ''} ${item.tags.join(' ')}`);
@@ -485,6 +494,7 @@ export function recommend(profile: GuestProfile, menu: Menu): Recommendations {
 export function describeForWaiter(profile: GuestProfile, menu: Menu): string {
   const bySlug = indexMenu(menu);
   const t = taste(profile, menu);
+  const last = lastVisit({ ...profile, orders: realOrders(profile) });
   const names = (slugs: string[]) =>
     slugs.map(slug => bySlug.get(slug)?.item.name).filter(Boolean).slice(0, 6).join(', ');
   const parts = [
@@ -494,7 +504,7 @@ export function describeForWaiter(profile: GuestProfile, menu: Menu): string {
     t.topSections.length ? `Most interested in: ${t.topSections.join(', ')}.` : null,
     t.likelyVeg ? 'Seems to prefer vegetarian food (ask before assuming).' : null,
     t.orderCount ? `Has ordered ${t.orderCount} time${t.orderCount > 1 ? 's' : ''} from the app.` : null,
-    lastVisit(profile) ? `Last visit they had: ${lastVisit(profile)!.items.map(i => i.name).slice(0, 6).join(', ')}.` : null,
+    last ? `Last visit they had: ${last.items.map(i => i.name).slice(0, 6).join(', ')}.` : null,
     profile.ratings && Object.values(profile.ratings).includes(1)
       ? `Liked: ${names(Object.keys(profile.ratings).filter(s => profile.ratings![s] === 1))}.` : null,
     t.avoid.length ? `Did NOT like (never suggest): ${names(t.avoid)}.` : null,

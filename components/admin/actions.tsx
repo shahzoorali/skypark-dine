@@ -33,6 +33,35 @@ export function PhoneReveal({ id, masked }: { id: string; masked: string }) {
   return <>{masked} <button className="a-link" disabled={busy} onClick={async () => { const r = await run(() => post<{ phone: string }>('/api/owner/guests', { action: 'reveal', id }), 'Shown. This was added to the activity log.'); if (r) setPhone(r.phone); }}>Show</button></>;
 }
 
+/** Opens WhatsApp with a ready message, sent by hand from the manager's own phone. Counts as one of two a month. */
+export function ContactMember({ id, name, message, notNow }: { id: string; name: string; message: string; notNow?: string }) {
+  const { ask } = useDesk();
+  const { busy, run } = useAction();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState(message);
+  const [link, setLink] = useState('');
+  if (link) return <a className="a-btn a-btn--main" href={link} target="_blank" rel="noopener noreferrer">Open WhatsApp</a>;
+  // After the link: logging the message is what makes the next one "not now".
+  if (notNow) return <span className="a-dim a-small">{notNow}</span>;
+  if (!open) return <button className="a-btn" onClick={() => setOpen(true)}>Message</button>;
+  return (
+    <form className="a-form" onSubmit={async e => {
+      e.preventDefault();
+      const r = await run(() => post<{ phone: string }>('/api/owner/guests', { action: 'contact', id }), 'Ready. Open WhatsApp to send it.');
+      if (r) setLink(`https://wa.me/${r.phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`);
+    }}>
+      <label className="a-field">Message to {name}<textarea className="a-in" rows={4} maxLength={600} value={text} onChange={e => setText(e.target.value)} /><span>Counts as one of two messages a month, and is logged.</span></label>
+      <div className="a-row">
+        <button className="a-btn a-btn--main" disabled={busy || !text.trim()}>Continue</button>
+        <button type="button" className="a-btn" onClick={() => setOpen(false)}>Cancel</button>
+        <button type="button" className="a-link" disabled={busy} onClick={async () => {
+          if (await ask({ title: `Stop messages to ${name}?`, text: 'Use this when they ask you to stop. They can turn offers on again themselves.', yes: 'Stop messages' })) await run(() => post('/api/owner/guests', { action: 'stopOffers', id }), 'Done. They won’t be on the message list.');
+        }}>They asked to stop</button>
+      </div>
+    </form>
+  );
+}
+
 export function LoyaltyAdjust({ id, rewards }: { id: string; rewards: number }) {
   const { busy, run } = useAction();
   const [what, setWhat] = useState<'add' | 'remove' | 'give' | 'take'>('add');

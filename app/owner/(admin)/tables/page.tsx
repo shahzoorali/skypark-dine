@@ -56,7 +56,7 @@ export default async function TablesPage() {
       {[...byArea].map(([area, names]) => (
         <Card key={area} title={area} side={plural(names.length, 'table')}>
           <ul className="a-qrs">
-            {names.map(name => <li key={name} className="a-qr"><Qr text={link(name)} label={`QR code for table ${name}`} /><b>Table {name}</b><CopyLink link={link(name)} label={`table ${name}`} /></li>)}
+            {names.map(name => <li key={name} className="a-qr"><Qr text={link(name)} label={`QR code for table ${name}`} /><b>Table {name}</b><span>Pay in the app to fill your loyalty cups</span><CopyLink link={link(name)} label={`table ${name}`} /></li>)}
           </ul>
         </Card>
       ))}

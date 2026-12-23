@@ -162,6 +162,7 @@ a.a-item:hover { background: var(--a-hover); }
 .a-item b { font-weight: 600; }
 .a-item__sub { display: block; color: var(--a-ink-2); font-size: 13px; overflow-wrap: anywhere; }
 .a-item__end { flex: none; text-align: right; }
+.a-item--wrap { flex-wrap: wrap; } .a-item--wrap .a-form { width: min(420px, calc(100vw - 72px)); text-align: left; }
 .a-clip { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 @media (max-width: 899px) { .a-list { margin: 0 -16px -16px !important; } .a-item { padding-inline: 16px; } }
 .a-pairs li { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; border-top: 1px solid var(--a-line); }

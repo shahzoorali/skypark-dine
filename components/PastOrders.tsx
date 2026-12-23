@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { RateDishes } from '@/components/Guest';
 import { JoinAfterPaying } from '@/components/Loyalty';
+import { AfterMeal, KnowMe } from '@/components/Member';
 import { Receipt } from '@/components/Ordering';
 import { clearPastOrders, usePastOrders, type PastOrder } from '@/lib/visit';
 
@@ -34,6 +35,9 @@ export function ThankYou() {
       </div>
       {open && last ? <Receipt table={last.table} bill={last.bill} items={last.items} /> : null}
       {last && !last.counter ? <JoinAfterPaying paid={last.paid} /> : null}
+      {last?.counter ? <p className="thanks__text">Loyalty cups fill when you pay in the app. Try it next time.</p> : null}
+      <KnowMe />
+      {last ? <AfterMeal table={last.table} openedAt={last.id} /> : null}
       <RateDishes refresh />
       <p className="thanks__scan">Want to order more? Scan the QR code on your table again.</p>
     </div>

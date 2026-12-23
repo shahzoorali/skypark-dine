@@ -30,6 +30,8 @@ export default function PrivacyPage() {
           <li><strong>Past orders on your phone:</strong> bills from orders you make in the app (up to the last 20) are saved in this browser so you can look at them again. Remove them any time on <a href="/orders">My past orders</a>.</li>
           <li><strong>Loyalty card:</strong> how much you have paid through the app, cups, gifts and rewards. Anything you add to the back of your card (name, birthday, social handles) is optional. A card photo stays on your phone and is never uploaded.</li>
           <li><strong>Reviews and the AI waiter:</strong> reviews you submit, and your chats with the AI waiter (with your first name if signed in, and any 👍/👎 you give). Our team reads chats to improve the waiter; they are deleted after 90 days, or straight away if you ask us to forget you.</li>
+          <li><strong>Loyalty members, only if you say yes to &ldquo;get to know you&rdquo;:</strong> your visits (day, time, table, what the table ordered, the bill and what you paid in the app), which dishes were yours and who you came with, if you tell us, and the habits we work out from them, such as your usual day and dish.</li>
+          <li><strong>Food needs:</strong> choices like &ldquo;low sugar&rdquo;, each saved only when you pick it or say yes. We don&rsquo;t keep health conditions in your profile, though anything you type to the AI waiter stays in that chat for up to 90 days.</li>
           <li><strong>Waiter memory (only if you say yes):</strong> short notes the AI waiter learns from your chats, like tastes, habits and feedback, so it can suggest better next time. See, delete or switch it off any time at <a href="/memory">What I remember</a>. Switching it off deletes them.</li>
         </ul>
 
@@ -38,6 +40,7 @@ export default function PrivacyPage() {
           <li>To take your order, send it to our kitchen and produce your bill.</li>
           <li>To suggest dishes that fit your taste, show &ldquo;last time you had&rdquo; and &ldquo;order again&rdquo;.</li>
           <li>To run the loyalty card and give you rewards, including a birthday and anniversary treat.</li>
+          <li>To invite members back at a good time, such as a birthday or when a gift is close, using their visits. Only if you said yes to offers, at most two messages a month, and never based on your food needs.</li>
           <li>To send you offers and event news, only if you ticked that box. Untick it any time.</li>
           <li>To warn you about dishes that contain an allergy you told us about.</li>
           <li>To understand which dishes guests like, in totals, so we can improve the menu.</li>
@@ -51,7 +54,7 @@ export default function PrivacyPage() {
           <li><strong>Google</strong>: only when you choose to sign in with Google.</li>
           <li><strong>Amazon Web Services</strong> (Mumbai region): hosts this app and stores the data above. AWS also sends our SMS codes.</li>
           <li><strong>WhatsApp</strong>: we check whether your number has WhatsApp, without messaging you.</li>
-          <li><strong>Amazon Web Services (Bedrock, Mumbai)</strong>: runs the AI waiter inside India, on an AI model hosted by AWS (such as Kimi by Moonshot AI, or models from Anthropic or OpenAI). It receives your question, a short summary of your taste and, if you are signed in, your first name, diet, allergies and what the waiter remembers. Never your email or number. Requests are not used to train the model.</li>
+          <li><strong>Amazon Web Services (Bedrock, Mumbai)</strong>: runs the AI waiter inside India, on an AI model hosted by AWS (such as Kimi by Moonshot AI, or models from Anthropic or OpenAI). It receives your question, a short summary of your taste and, if you are signed in, your first name, diet, allergies, visit habits, food needs and what the waiter remembers. Never your email or number. Requests are not used to train the model.</li>
         </ul>
 
         <h2>How long we keep it</h2>
@@ -63,6 +66,7 @@ export default function PrivacyPage() {
         <h2>Your choices</h2>
         <ul>
           <li><strong>Remove your profile:</strong> tap &ldquo;Stop personalising and forget me on this phone&rdquo; at the bottom of the home page. This deletes your profile, its history and loyalty card.</li>
+          <li><strong>Loyalty members:</strong> see and delete your visits, food needs and waiter memory, or turn offers off, at <a href="/memory">What we know about you</a>.</li>
           <li><strong>Sign out:</strong> signing out of Google only makes this phone forget you; your profile stays on your account.</li>
           <li><strong>Say no:</strong> you can use the menu and order without personalising or signing in.</li>
           <li>To see, correct or delete anything else we hold, or to raise a concern, ask our staff at the cafe and we will respond within 30 days.</li>

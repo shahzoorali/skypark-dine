@@ -1758,6 +1758,18 @@ a.card:active { transform: scale(0.985); }
 .chat__memory { align-self: stretch; display: grid; gap: 8px; padding: 12px; border-radius: 14px; background: #262016; color: var(--fg-on-inverse); font-size: 15px; }
 .chat__memory > div { display: flex; gap: 8px; }
 .chat__chip--yes { background: var(--skypark-orange); color: var(--fg-on-brand); border-color: transparent; }
+.knowme { width: 100%; margin-bottom: 16px; display: grid; gap: 12px; padding: 16px; border-radius: 16px; background: #262016; color: var(--fg-on-inverse); text-align: left; }
+.knowme h2 { margin: 0; color: var(--fg-on-inverse); font-size: 18px; font-weight: 800; }
+.knowme p { margin: 0; font-size: 15px; line-height: 1.4; }
+.knowme > a { font-size: 14px; color: inherit; }
+.knowme__link { justify-self: center; display: inline-block; margin-top: 12px; }
+.knowme__row, .knowme__chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.knowme__chip { min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 1px solid rgba(245, 240, 232, .28); background: transparent; color: inherit; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.knowme__chip[aria-pressed="true"] { background: var(--skypark-orange); border-color: transparent; color: var(--fg-on-brand); }
+.mem__h { margin: 12px 0 0; color: var(--fg-on-inverse); font-size: 20px; font-weight: 800; }
+.mem__sure { display: grid; gap: 12px; padding: 16px; border-radius: 14px; border: 1px solid rgba(245, 240, 232, .28); }
+.mem__sure p { margin: 0; }
+.mem__text small { display: block; font-size: 13px; font-weight: 400; opacity: .75; }
 .mem { max-width: 560px; margin: 0 auto; padding: 24px 18px 48px; display: grid; gap: 16px; }
 .mem__title { margin: 0; color: var(--fg-on-inverse); font-family: var(--font-display); font-weight: 800; font-size: 30px; }
 .mem__big { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.3; }

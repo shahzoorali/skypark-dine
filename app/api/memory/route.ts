@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import { GUEST_COOKIE, guestStore, type GuestProfile } from '@/lib/guests';
+import { noteEarlierToday, knowState } from '@/lib/member';
 import { learnFromChat, memoryState, setConsent } from '@/lib/memory';
 import { getChat, validChatId } from '@/lib/chats';
 
@@ -34,8 +35,8 @@ export async function POST(request: Request) {
     if (memoryState(profile) !== 'on' || !validChatId(body.chatId)) return Response.json({ ok: false });
     const chat = await getChat(body.chatId);
     if (!chat || chat.guestId !== profile.id) return Response.json({ ok: false });
-    await learnFromChat(profile.id, chat.turns.filter(t => !t.failed).map(t => ({ role: t.role, text: t.text })));
-    return Response.json({ ok: true });
+    const needs = await learnFromChat(profile.id, chat.turns.filter(t => !t.failed).map(t => ({ role: t.role, text: t.text })));
+    return Response.json({ ok: true, needs });
   }
   const updated = await guestStore.update(profile.id, p => {
     if (body.action === 'consent' && typeof body.yes === 'boolean') setConsent(p, body.yes);
@@ -44,5 +45,6 @@ export async function POST(request: Request) {
     } else if (body.action === 'forgetAll' && p.memory) p.memory.facts = [];
     return p;
   });
+  if (body.action === 'consent' && updated && knowState(updated) === 'on') await noteEarlierToday(updated).catch(error => console.error('[member] earlier today', error));
   return Response.json(view(updated ?? undefined));
 }

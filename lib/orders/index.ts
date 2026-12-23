@@ -7,6 +7,7 @@ import type { Bill, Kot, KotItem, OrderingMode, SessionView, TableSession } from
 
 export type { SessionView } from './types';
 import { creditPayment } from '@/lib/loyalty';
+import { noteVisit } from '@/lib/member';
 import { liveConfigFor } from '@/lib/live';
 import { tableAllowed } from '@/lib/tableKey';
 
@@ -560,6 +561,7 @@ export async function markPaid(razorpayOrderId: string, paymentId: string): Prom
 
   // Loyalty: the final amount this guest paid fills their cups (once per payment).
   if (await creditPayment(done.payment.guestId, done.payment.amount, done.payment.orderId)) await markCredited(razorpayOrderId, true);
+  await noteVisit(done.payment.guestId, 'paid', done.session.table, done.session);
 
   await loadOrderingMode();
   if (done.fullyPaid && tableMode(done.session) === 'live' && done.session.bill) {
