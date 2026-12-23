@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { FoodIcon } from '@/components/FoodIcons';
 import { addLinesToCart, tableCode, useTableSession } from '@/components/Ordering';
 import { clearPastOrders, visitEnded } from '@/lib/visit';
@@ -346,7 +347,7 @@ export function RateDishes({ refresh = false }: { refresh?: boolean }) {
   );
 }
 
-/** "Sign in with Google" so the profile follows the guest to any phone. */
+/** "Sign in with Google" so the profile follows the guest to any phone. Gone once signed in: see ProfileButton. */
 export function AccountBar() {
   const guest = useGuest();
   const [failed, setFailed] = useState(false);
@@ -359,22 +360,7 @@ export function AccountBar() {
     url.searchParams.delete('signin');
     window.history.replaceState(null, '', url);
   }, []);
-  if (guest.consent === 'loading' || !guest.googleSignIn) return null;
-
-  if (guest.account) {
-    const first = guest.account.name?.split(' ')[0] ?? guest.account.email;
-    return (
-      <div className="account" aria-label="Your account">
-        {guest.account.picture ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img className="account__pic" src={guest.account.picture} alt="" width={28} height={28} referrerPolicy="no-referrer" />
-        ) : null}
-        <span className="account__hi">Hi {first}</span>
-        <span className="account__email">{guest.account.email}</span>
-        <button type="button" className="account__out" onClick={() => guest.signOut()}>Sign out</button>
-      </div>
-    );
-  }
+  if (guest.consent === 'loading' || !guest.googleSignIn || guest.account) return null;
 
   return (
     <div className="account account--out">
@@ -383,6 +369,25 @@ export function AccountBar() {
         {failed ? 'Sign-in didn’t go through. Please try again.' : 'Keeps your orders, favourites and loyalty card on any phone. We only use your name and email.'}{' '}<Link href="/privacy">Privacy</Link>
       </p>
     </div>
+  );
+}
+
+/** Who is signed in, and the only way to sign out. Asks first, so a stray tap does nothing. */
+export function SignedInAs() {
+  const router = useRouter();
+  const guest = useGuest();
+  const [sure, setSure] = useState(false);
+  if (!guest.account) return null;
+  return (
+    <section className="account" aria-label="Your account">
+      <span className="account__email">{sure ? 'Sign out on this phone?' : `Signed in as ${guest.account.email}`}</span>
+      {sure ? (
+        <>
+          <button type="button" className="account__out" onClick={() => setSure(false)}>Stay signed in</button>
+          <button type="button" className="account__out" onClick={async () => { await guest.signOut(); router.push('/'); }}>Yes, sign out</button>
+        </>
+      ) : <button type="button" className="account__out" onClick={() => setSure(true)}>Sign out</button>}
+    </section>
   );
 }
 

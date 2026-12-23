@@ -5,6 +5,7 @@ import {
   guestStore,
 } from '@/lib/guests';
 import { applyDetails } from '@/lib/profile';
+import { isCardDesign } from '@/lib/cardDesigns';
 import { isComplete } from '@/lib/profileCore';
 import { claimCode, claimPayments } from '@/lib/orders';
 import { loadOrderingMode } from '@/lib/orderingMode';
@@ -63,6 +64,7 @@ export async function GET() {
  * { action: 'claim', claim }     — adds what this phone paid before its guest signed in
  * { action: 'demo-spend', amount } — DEMO ONLY: adds a pretend bill (on unless LOYALTY_DEMO=off; never when ordering is live)
  * { action: 'personal', personal } — guest saves the back of their card (name, birthday, socials)
+ * { action: 'design', design }   — guest picks how their card looks (lib/cardDesigns)
  * { action: 'scratch' }          — guest opens an unlocked gift, revealing a reward
  * { action: 'redeem', pin }      — staff marks a reward as used
  *
@@ -132,6 +134,15 @@ export async function POST(request: Request) {
         if (error) return { error, status: 400 };
       }
       card.personal = personal;
+      return { card: view(profile) };
+    });
+  }
+
+  if (body.action === 'design') {
+    const design = (body as { design?: unknown }).design;
+    if (!isCardDesign(design)) return Response.json({ error: 'Pick one of the card designs.' }, { status: 400 });
+    return change(id, (card, profile) => {
+      card.design = design;
       return { card: view(profile) };
     });
   }

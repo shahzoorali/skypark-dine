@@ -1,5 +1,6 @@
 import { orderingMode } from '@/lib/orderingMode';
 import { giftThresholdPaise, loyalty } from '@/config/loyalty';
+import { cardDesign } from '@/lib/cardDesigns';
 import { cleanSocial } from '@/lib/socials';
 import { type CardPersonal, type GuestProfile, type LoyaltyCard, guestStore, memberCode } from '@/lib/guests';
 
@@ -55,6 +56,7 @@ export function cardView(profile: GuestProfile) {
     cardsCompleted: Math.floor((card.totalSpendPaise ?? 0) / giftThresholdPaise),
     // The birthday lives in the profile only (it drives the birthday treat).
     personal: { ...card.personal, birthday: profile.details?.birthday },
+    design: cardDesign(card.design).key,
     rewardsAvailable: card.rewardsAvailable,
     rewardsRedeemed: card.rewardsRedeemed,
     joinedAt: card.joinedAt,

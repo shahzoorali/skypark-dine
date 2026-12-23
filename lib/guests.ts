@@ -132,6 +132,8 @@ export interface LoyaltyCard {
   giftsToOpen?: number;
   /** Back of the card: what the guest chose to share. The photo stays on the phone. */
   personal?: CardPersonal;
+  /** The look they picked (lib/cardDesigns.ts); none = the default. */
+  design?: string;
   /** Rewards revealed (scratched) and not yet used. */
   rewardsAvailable: number;
   rewardsRedeemed: number;
@@ -283,6 +285,7 @@ function mergeInto(into: GuestProfile, from: GuestProfile) {
     a.rewardsRedeemed += b.rewardsRedeemed;
     a.history = [...a.history, ...b.history].sort((x, y) => x.at.localeCompare(y.at)).slice(-200);
     a.personal = { ...b.personal, ...a.personal };
+    a.design ??= b.design;
     if (Date.parse(b.joinedAt) < Date.parse(a.joinedAt)) a.joinedAt = b.joinedAt;
   }
 }

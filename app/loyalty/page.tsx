@@ -1,5 +1,6 @@
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { LoyaltyCard } from '@/components/Loyalty';
+import { SignedInAs } from '@/components/Guest';
 import { KnowMe } from '@/components/Member';
 import Link from 'next/link';
 
@@ -15,6 +16,7 @@ export default function LoyaltyPage() {
         <KnowMe />
         <LoyaltyCard />
         <Link href="/memory" className="chat__link knowme__link">What we know about you</Link>
+        <SignedInAs />
       </div>
     </main>
   );

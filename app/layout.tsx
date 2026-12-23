@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import './cards.css';
 import { GuestProvider } from '@/components/Guest';
 import { RadioBar } from '@/components/Radio';
 import { NavProgress } from '@/components/NavProgress';

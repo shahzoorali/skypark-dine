@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import { flags } from '@/config/flags';
+import { ProfileButton } from './ProfileButton';
 import { BagIcon, PinIcon } from './Icons';
 
 interface Props {
@@ -34,6 +35,8 @@ export function MenuHeader({ tableNo, cartCount = 0, onCartClick }: Props) {
           {cartCount > 0 && <span className="iconbtn__badge">{cartCount}</span>}
         </button>
       ) : null}
+
+      <ProfileButton />
     </header>
   );
 }

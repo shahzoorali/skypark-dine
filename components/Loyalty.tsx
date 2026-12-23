@@ -2,13 +2,16 @@
 
 import Link from 'next/link';
 import { DayMonth, type DM } from '@/components/DayMonth';
+import { CardDesigns } from '@/components/CardDesigns';
+import { usePhoto } from '@/components/cardPhoto';
 import { loadPhoto, PhotoCropper } from '@/components/PhotoCropper';
 import { Wordmark } from '@/components/Wordmark';
 import { FoodIcon } from '@/components/FoodIcons';
 import { GoogleButton } from '@/components/Guest';
+import { cardDesign, DEFAULT_DESIGN, type CardDesign } from '@/lib/cardDesigns';
 import { cleanSocial, socials, type SocialKey } from '@/lib/socials';
 import { claimDone, claimDue } from '@/lib/visit';
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
 interface CardView {
   member: boolean;
@@ -30,6 +33,7 @@ interface CardView {
   giftsToOpen?: number;
   cardsCompleted?: number;
   personal?: Personal;
+  design?: CardDesign;
   rewardsAvailable?: number;
   rewardsRedeemed?: number;
 }
@@ -137,6 +141,25 @@ export function LoyaltyCard() {
     return () => { gone = true; };
   }, [member, setCard]);
 
+  // The card changes at once; saves go one after another so the last tap wins.
+  const [picked, setPicked] = useState<CardDesign>();
+  const saves = useRef<Promise<unknown>>(Promise.resolve());
+  const taps = useRef(0);
+  function chooseDesign(design: CardDesign) {
+    const tap = ++taps.current;
+    setPicked(design);
+    setMessage(undefined);
+    saves.current = saves.current.then(async () => {
+      const response = await fetch('/api/loyalty', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'design', design }) });
+      if (!response.ok) throw new Error('not saved');
+      setCard(c => (c ? { ...c, design } : c));
+    }).catch(() => {
+      if (tap !== taps.current) return;
+      setPicked(undefined); // back to the last one saved
+      setMessage({ kind: 'error', text: 'Your design wasn’t saved. Please try again.' });
+    });
+  }
+
   if (!card) return <div className="lcard lcard--loading" aria-busy="true" />;
 
   async function act(action: 'join' | 'scratch' | 'redeem' | 'demo-spend' | 'personal', extra?: Record<string, unknown>): Promise<boolean> {
@@ -170,14 +193,16 @@ export function LoyaltyCard() {
   const gifts = card.giftsToOpen ?? 0;
   const rewards = card.rewardsAvailable ?? 0;
   const full = gifts > 0;
+  const look = cardDesign(card.member ? picked ?? card.design : DEFAULT_DESIGN);
+  const art = look.key === DEFAULT_DESIGN ? '' : ' lcard--art';
 
   return (
     <>
       <div className={`lflip${flipped ? ' is-flipped' : ''}`}>
       <div className="lflip__inner">
-      <div className={`lcard lflip__face${full ? ' lcard--ready' : ''}${card.signedIn === false ? ' lcard--locked' : ''}`} inert={flipped || undefined}>
+      <div className={`lcard lflip__face${art}${full ? ' lcard--ready' : ''}${card.signedIn === false ? ' lcard--locked' : ''}`} data-design={look.key} inert={flipped || undefined}>
         <div className="lcard__top">
-          <Wordmark height={30} className="lcard__brand" />
+          <Wordmark height={30} tone={look.wordmark} className="lcard__brand" />
           <span className="lcard__label">{card.member ? `Card #${(card.cardsCompleted ?? 0) + (gifts > 0 ? 0 : 1)}` : 'Loyalty card'}</span>
         </div>
 
@@ -217,7 +242,10 @@ export function LoyaltyCard() {
           {card.member ? (
             <>
               <span className="lcard__code">{card.code}</span>
-              <button type="button" className="lcard__flip" onClick={() => setFlipped(true)}>{card.personal?.name ? card.personal.name.split(' ')[0] : 'My card'} ↻</button>
+              <span className="lback__actions">
+                <button type="button" className="lcard__flip" onClick={() => setEditing(true)}>Edit</button>
+                <button type="button" className="lcard__flip" onClick={() => setFlipped(true)}>{card.personal?.name ? card.personal.name.split(' ')[0] : 'My card'} ↻</button>
+              </span>
             </>
           ) : (
             <span>Scratch card: {card.reward}</span>
@@ -228,6 +256,7 @@ export function LoyaltyCard() {
         <CardBack
           code={card.code ?? ''}
           personal={card.personal ?? {}}
+          look={look}
           shown={flipped}
           onFlip={() => { setFlipped(false); setEditing(false); }}
           onEdit={() => setEditing(true)}
@@ -235,6 +264,8 @@ export function LoyaltyCard() {
       ) : null}
       </div>
       </div>
+
+      {card.member ? <CardDesigns value={look.key} onChange={chooseDesign} /> : null}
 
       {card.member && editing ? (
         <PersonalEditor
@@ -355,21 +386,6 @@ export function LoyaltyCard() {
 
 /* ── Back of the card: personal details ── */
 
-const PHOTO_KEY = 'sp_card_photo';
-const photoListeners = new Set<() => void>();
-function usePhoto(): [string | null, (v: string | null) => void] {
-  const photo = useSyncExternalStore(
-    l => (photoListeners.add(l), () => { photoListeners.delete(l); }),
-    () => { try { return localStorage.getItem(PHOTO_KEY); } catch { return null; } },
-    () => null,
-  );
-  const set = (v: string | null) => {
-    try { if (v) localStorage.setItem(PHOTO_KEY, v); else localStorage.removeItem(PHOTO_KEY); } catch {}
-    photoListeners.forEach(l => l());
-  };
-  return [photo, set];
-}
-
 function birthdayText({ day, month }: DM) {
   // 2000 is a leap year, so 29 February works.
   return new Date(2000, month - 1, day).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' });
@@ -385,14 +401,14 @@ const SOCIALS = [
   { key: 'linkedin', path: 'M4 9h4v11H4zM6 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM10 9h4v1.6c.6-1 1.9-1.8 3.4-1.8 3 0 3.6 2 3.6 4.6V20h-4v-5.6c0-1.3 0-3-1.8-3s-2.2 1.4-2.2 2.9V20h-4z' },
 ] as const;
 
-function CardBack({ code, personal, shown, onFlip, onEdit }: { code: string; personal: Personal; shown: boolean; onFlip: () => void; onEdit: () => void }) {
+function CardBack({ code, personal, look, shown, onFlip, onEdit }: { code: string; personal: Personal; look: ReturnType<typeof cardDesign>; shown: boolean; onFlip: () => void; onEdit: () => void }) {
   const [photo] = usePhoto();
   const shownSocials = SOCIALS.filter(s => personal[s.key]);
   const empty = !personal.name && !personal.birthday && shownSocials.length === 0 && !photo;
   return (
-    <div className="lcard lcard--back lflip__face lflip__back" inert={!shown || undefined} aria-hidden={!shown || undefined}>
+    <div className={`lcard lcard--back lflip__face lflip__back${look.key === DEFAULT_DESIGN ? '' : ' lcard--art'}`} data-design={look.key} inert={!shown || undefined} aria-hidden={!shown || undefined}>
       <div className="lcard__top">
-        <Wordmark height={30} className="lcard__brand" />
+        <Wordmark height={30} tone={look.wordmark} className="lcard__brand" />
         <span className="lcard__label">Member</span>
       </div>
       <div className="lback__who">
@@ -429,6 +445,9 @@ function PersonalEditor({ personal, busy, error, onSave, onCancel }: { personal:
   const [photo, setPhoto] = usePhoto();
   const [form, setForm] = useState<Personal>(personal);
   const [photoError, setPhotoError] = useState('');
+  const formRef = useRef<HTMLFormElement>(null);
+  // The form opens under the card, which may be at the bottom of the screen.
+  useEffect(() => { formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, []);
   const [picked, setPicked] = useState<HTMLCanvasElement | null>(null);
   const field = (key: 'name') => ({
     value: form[key] ?? '',
@@ -436,7 +455,7 @@ function PersonalEditor({ personal, busy, error, onSave, onCancel }: { personal:
   });
   return (
     <>
-    <form className="lcard__pin ledit" onSubmit={e => { e.preventDefault(); onSave(form); }}>
+    <form ref={formRef} className="lcard__pin ledit" onSubmit={e => { e.preventDefault(); onSave(form); }}>
       <div className="ledit__photo">
         <span className="lback__photo">
           {/* eslint-disable-next-line @next/next/no-img-element */}

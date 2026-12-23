@@ -1,0 +1,53 @@
+/* ── Loyalty card designs (lib/cardDesigns.ts) ──
+   Each one is a colour gradient, a pattern from public/cards and a little grain.
+   Platinum is the original steel card in globals.css; here it only sets its swatch. */
+[data-design='platinum'] { --art: linear-gradient(115deg, transparent 18%, rgba(255, 255, 255, .75) 32%, transparent 46%), linear-gradient(160deg, #f4f5f7, #d9dce1 28%, #b9bec6 52%, #e2e4e8 74%, #a9aeb6); }
+[data-design='afterdark'] { --art: url(/cards/grain.svg), url(/cards/blade.svg) center / cover, linear-gradient(160deg, #262626, #0b0b0b 70%); }
+[data-design='goldenhour'] {
+  --art: url(/cards/grain.svg), url(/cards/beans.svg), linear-gradient(180deg, #F2C955, #F37021 100%);
+  --ink: #2B1508; --ink-2: rgba(43, 21, 8, .82); --label: #2B1508; --etch: rgba(43, 21, 8, .5); --coffee: #5A2408; --emboss: rgba(255, 255, 255, .3);
+  --btn: rgba(255, 255, 255, .4); --btn-line: rgba(43, 21, 8, .3); --band: linear-gradient(90deg, #5A2408, #2B1508);
+}
+[data-design='chilli'] { --art: url(/cards/waves.svg) center / cover, linear-gradient(180deg, #D93A3C, #7E0A1A); --coffee: #FFC36B; }
+[data-design='dancefloor'] { --art: url(/cards/spokes.svg) center / cover, radial-gradient(90% 120% at 100% 0%, rgba(236, 72, 153, .6), transparent 60%), linear-gradient(160deg, #3B2A9E, #0D0B24 75%); --label: #FFC9E3; --coffee: #FF9A4D; --band: linear-gradient(90deg, #6366F1, #EC4899); }
+[data-design='terrace'] { --art: url(/cards/waves.svg) center / cover, linear-gradient(170deg, #23745A, #08261F); --coffee: #E9B949; }
+[data-design='opensky'] { --art: url(/cards/spokes.svg) center / cover, url(/cards/waves.svg) center / cover, linear-gradient(180deg, #2C86C4, #0F2F73); --label: #FFE3A3; --coffee: #FFB347; }
+[data-design='latte'] {
+  --art: url(/cards/grain.svg), url(/cards/waves.svg) center / cover, linear-gradient(170deg, #FBF1E2, #DDBE95);
+  --ink: #3A2415; --ink-2: rgba(58, 36, 21, .78); --label: #7A4A1C; --etch: rgba(58, 36, 21, .42); --coffee: #7A4A1C; --emboss: rgba(255, 255, 255, .6);
+  --btn: rgba(255, 255, 255, .5); --btn-line: rgba(58, 36, 21, .25);
+}
+
+.lcard.lcard--art {
+  --steel-ink: var(--ink, #FFF8EE);
+  --steel-ink-2: var(--ink-2, rgba(255, 248, 238, .86));
+  --steel-gold: var(--label, #F4D58A);
+  background: var(--art);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 0 0 1px rgba(255, 255, 255, .14);
+}
+.lcard.lcard--art.lcard--ready { box-shadow: 0 14px 34px rgba(0, 0, 0, .5), inset 0 0 0 2px var(--steel-gold); }
+.lcard.lcard--art::after { background: var(--band, linear-gradient(90deg, var(--skypark-orange), var(--skypark-gold))); }
+/* Raised print, like the numbers on a bank card */
+.lcard.lcard--art :is(.lcard__status, .lcard__code, .lcard__label, .lback__name) { text-shadow: 0 1px 1px var(--emboss, rgba(0, 0, 0, .45)); }
+.lcard.lcard--art .lcard__brand.wordmark { filter: drop-shadow(0 1px 1px var(--emboss, rgba(0, 0, 0, .4))); }
+/* Pale gold needs a dark logo: the white file, blacked out. */
+.lcard.lcard--art[data-design='goldenhour'] .lcard__brand.wordmark { filter: brightness(0) opacity(.85); }
+.lcard.lcard--art .lcard__cups > li:not(.is-on, .is-filling) { color: var(--etch, rgba(255, 248, 238, .55)); }
+.lcard.lcard--art .cup__coffee { fill: var(--coffee, var(--skypark-orange)); }
+.lcard.lcard--art .lcard__cups > li.is-on .lcard__cup-label { color: var(--steel-ink); }
+.lcard.lcard--art .lcard__gift:not(.is-ready) button { border-color: var(--etch, rgba(255, 248, 238, .55)); color: var(--steel-ink); }
+.lcard.lcard--art .lcard__flip { background: var(--btn, rgba(0, 0, 0, .32)); border-color: var(--btn-line, rgba(255, 255, 255, .4)); }
+.lcard.lcard--art .lback__socials a { color: var(--steel-ink); background: var(--btn, rgba(0, 0, 0, .32)); border-color: var(--btn-line, rgba(255, 255, 255, .4)); }
+
+/* Picker */
+.cdesign { margin-top: var(--space-3); }
+.cdesign__open { width: 100%; min-height: 44px; }
+.cdesign__list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 10px; margin: 0; padding: 14px; border: 0; border-radius: var(--radius-md); background: #1E1E1E; }
+.cdesign__list legend { float: left; grid-column: 1 / -1; padding: 0; font-weight: 700; }
+.cdesign__item { display: grid; gap: 6px; justify-items: center; align-content: start; font-size: 12px; line-height: 1.2; text-align: center; color: var(--fg-on-inverse-2); cursor: pointer; }
+.cdesign__item input { position: absolute; opacity: 0; pointer-events: none; }
+.cdesign__art { display: block; width: 100%; aspect-ratio: 1.586; border-radius: 7px; background: var(--art); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); }
+.cdesign__item input:checked + .cdesign__art { box-shadow: 0 0 0 2px #1E1E1E, 0 0 0 4px var(--skypark-orange); }
+.cdesign__item input:checked ~ span:last-child { color: var(--fg-on-inverse); font-weight: 700; }
+.cdesign__item input:focus-visible + .cdesign__art { outline: 2px solid #fff; outline-offset: 5px; }
+.cdesign__done { grid-column: 1 / -1; min-height: 44px; }

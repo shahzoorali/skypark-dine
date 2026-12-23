@@ -20,7 +20,14 @@ Spend-based: every ₹1,000 paid through the app fills one cup; 5 cups unlock a 
 - The birthday (day + month, no year) lives only in `profile.details.birthday`, which also drives the birthday treat. `cardView` shows it on the card back and the card's Edit form changes that same value, with the picker shared with the [[Profile Journey]] (`components/DayMonth.tsx`).
 - Until 23 Dec 2026 the card kept its own `personal.birthday` (full date), never filled at signup, so Edit showed an empty birthday. Old stored values are ignored.
 
+## Card designs
+- Members pick one of eight looks under the card ("Change card design"): Platinum (default), After Dark, Golden Hour, Red Chilli, Dance Floor, Terrace, Open Sky, Latte. Front and back change together.
+- List in `lib/cardDesigns.ts`, looks in `app/cards.css` (`data-design`), picker in `components/CardDesigns.tsx`. Saved as `loyalty.design` on the guest by `POST /api/loyalty { action: 'design', design }`, so it follows their Google account. Unknown values fall back to Platinum.
+- Patterns in `public/cards/*.svg` are our own drawings, made by `node scripts/card-patterns.mjs`. The recipe (gradient + faint pattern + grain) was learned from a bank card Sketch file; none of its artwork is used, as its licence isn't known.
+- To add a design: one line in `lib/cardDesigns.ts` and one `[data-design]` rule in `app/cards.css`. Check the small text is readable on both faces.
+
 ## Card photo
+- **Edit** is on both faces of the card; the form opens under the card and scrolls into view.
 - Picking a photo opens `components/PhotoCropper.tsx`: drag to move, zoom 1-4x (slider, buttons, pinch), turn by 90 degrees, straighten up to 45 degrees either way, reset. No library.
 - Saved as a 320 px JPEG in localStorage (`sp_card_photo`), on that phone only. The original isn't kept, so adjusting again means picking the photo again.
 - The photo always covers the **circle**, not the square around it: a tilted photo can have white corners, so show it round.
