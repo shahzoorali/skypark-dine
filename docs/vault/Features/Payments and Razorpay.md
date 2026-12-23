@@ -6,9 +6,10 @@
 - Each payment carries the guest id (hidden from public views) so [[Loyalty Card]] spend is credited by `creditPayment` (`lib/loyalty.ts`) — only for signed-in guests.
 - **Status**: see "Test and live keys" below; webhook URL to register: `https://app.skyparkcafe.in/api/payments/webhook`. Use `rzp_test_…` keys first.
 
-## Printing a "paid" slip at the counter (not built, 22 Dec 2026)
-- PetPooja only gets `bill_settlement` from us; its API as we have it has no print call. Ask PetPooja whether the POS can auto-print on API settlement.
-- Otherwise: our own print queue, read by a small program on the POS PC (existing printer), or by a printer that polls a server itself (Epson Server Direct Print).
+## Printing a "paid" slip at the counter: see [[Slip Printer]]
+- PetPooja only gets `bill_settlement` from us; its API as we have it has no print call. Asked PetPooja whether the POS can auto-print on API settlement.
+- PetPooja's reply (passed on by the owner, 23 Dec 2026): `request_bill` locks the table and the bill prints at the POS, before settlement; the counter can then settle it by choosing the payment type. They did not say whether anything can print after `bill_settlement`, so treat it as no. That printed bill is made before payment, so it is not proof of payment.
+- Idea, not decided: stop calling `bill_settlement` and have staff settle app-paid bills on the POS with an "online" payment type. Fixes the Cash label, but staff must be told reliably which tables are paid.
 
 ## Test and live keys (2026-12-19)
 - `lib/payments/razorpay.ts` `activeKeys(mode?)` picks by the table's mode (else the app's mode — see [[Table Ordering]], switched on /owner/mode): **live** → `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET`; **mock or off** → `RAZORPAY_TEST_KEY_ID` / `RAZORPAY_TEST_KEY_SECRET` / `RAZORPAY_TEST_WEBHOOK_SECRET`.

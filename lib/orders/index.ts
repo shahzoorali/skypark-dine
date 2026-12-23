@@ -8,7 +8,7 @@ import type { Bill, Kot, KotItem, OrderingMode, SessionView, TableSession } from
 export type { SessionView } from './types';
 import { creditPayment } from '@/lib/loyalty';
 import { noteVisit } from '@/lib/member';
-import { liveConfigFor } from '@/lib/live';
+import { liveConfigFor, notifyPrinter } from '@/lib/live';
 import { tableAllowed } from '@/lib/tableKey';
 
 /**
@@ -558,6 +558,7 @@ export async function markPaid(razorpayOrderId: string, paymentId: string): Prom
     return { session: structuredClone(session), fullyPaid, payment: structuredClone(payment) };
   });
   if (!done) return false;
+  if (tableMode(done.session) === 'live') await notifyPrinter(); // "PAID ONLINE" slip at the counter
 
   // Loyalty: the final amount this guest paid fills their cups (once per payment).
   if (await creditPayment(done.payment.guestId, done.payment.amount, done.payment.orderId)) await markCredited(razorpayOrderId, true);
@@ -583,6 +584,7 @@ export async function markPaid(razorpayOrderId: string, paymentId: string): Prom
       const s = sessions.find(x => x.id === done.session.id);
       if (s) { s.settled = !settleError; s.settleError = settleError; }
     });
+    if (settleError) await notifyPrinter(); // "Settle by hand" slip
   }
   return true;
 }

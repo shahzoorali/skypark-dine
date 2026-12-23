@@ -27,6 +27,7 @@ const GROUPS: { name?: string; items: Item[] }[] = [
     { href: '/owner/ai', label: 'AI waiter', icon: 'ai', min: 'manager', words: 'instructions model limits settings' },
     { href: '/owner/mode', label: 'Ordering', icon: 'ordering', min: 'manager', words: 'mode live test location lock staff code' },
     { href: '/owner/tables', label: 'Table QR codes', icon: 'qr', min: 'owner', words: 'print links' },
+    { href: '/owner/printer', label: 'Slip printer', icon: 'printer', min: 'manager', words: 'paid online receipt counter pos print' },
     { href: '/owner/admins', label: 'Team', icon: 'team', min: 'owner', words: 'admins roles access' },
   ] },
   { name: 'System', items: [

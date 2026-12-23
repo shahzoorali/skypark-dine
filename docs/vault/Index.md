@@ -9,7 +9,7 @@ Start with [[Architecture]].
 - [[WhatsApp Check Service]] — `wa.skyparkcafe.in` on EC2 (Baileys)
 
 ## Features
-- [[Menu and PetPooja]] · [[Table Ordering]] · [[Location Lock]] · [[Payments and Razorpay]]
+- [[Menu and PetPooja]] · [[Table Ordering]] · [[Location Lock]] · [[Payments and Razorpay]] · [[Slip Printer]]
 - [[Guests and Storage]] · [[Google Sign-in]] · [[Profile Journey]] · [[Phone Verification]]
 - [[Member Profiles]] · [[Loyalty Card]] · [[Taste and Recommendations]] · [[AI Waiter]] · [[Dish Pages]]
 - [[Radio]] · [[Events]] · [[Merchandise]] · [[Community Placeholders]]

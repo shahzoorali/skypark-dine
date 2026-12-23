@@ -5,6 +5,7 @@ import { requireOwner } from '@/lib/owner/auth';
 import { dashboardData } from '@/lib/owner/stats';
 import { clock, longDay, nowIso, plural, rupees, type Tone } from '@/lib/owner/format';
 import { liveKeyExpiry } from '@/lib/live';
+import { printerStatus } from '@/lib/printer';
 import { AutoRefresh } from '@/components/admin/client';
 import { HealthLine } from '@/components/admin/Health';
 import { Card, Figures, Page, Pill } from '@/components/admin/ui';
@@ -19,6 +20,7 @@ export default async function TodayPage() {
   const admin = await requireOwner('manager');
   const d = await dashboardData();
   const key = liveKeyExpiry();
+  const printer = await printerStatus();
   const now = nowIso();
   const peak = Math.max(1, ...d.week.map(w => w.revenue));
   const gap = d.today.revenue - d.today.revenueYesterday;
@@ -40,6 +42,9 @@ export default async function TodayPage() {
     ...(key.daysLeft <= 60 ? [{ tone: (key.daysLeft <= 30 ? 'bad' : 'warn') as Tone, tag: 'System', text: <>The live table sync key {key.daysLeft > 0 ? `runs out in ${plural(key.daysLeft, 'day')}` : 'has run out'}</>, href: '/owner/health' }] : []),
   ];
   const busy = d.openTables.filter(t => !t.stale);
+  // Off overnight is normal: it matters with guests in, or a paid slip not printed.
+  if (printer.stuck) todo.unshift({ tone: 'bad', tag: 'Printer', text: <><b>{plural(printer.stuck, 'slip')}</b> not printed at the counter</>, href: '/owner/printer' });
+  else if (printer.device && !printer.online && d.mode === 'live' && busy.some(t => !t.test)) todo.unshift({ tone: 'warn', tag: 'Printer', text: <>The slip printer program is not connected</>, href: '/owner/printer' });
 
   return (
     <Page

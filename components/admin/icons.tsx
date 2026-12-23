@@ -14,6 +14,7 @@ const PATHS = {
   health: <path d="M3 12h4l2.500-7 5 14 2.500-7h4" />,
   log: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.500 2" /></>,
   server: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 9l3 3-3 3M13 15h4" /></>,
+  printer: <><path d="M7 8V3h10v5M7 17H5a2 2 0 01-2-2v-5a2 2 0 012-2h14a2 2 0 012 2v5a2 2 0 01-2 2h-2" /><path d="M7 14h10v7H7z" /></>,
   search: <><circle cx="11" cy="11" r="6.500" /><path d="M16 16l4.500 4.500" /></>,
   more: <path d="M4 7h16M4 12h16M4 17h16" />,
 };

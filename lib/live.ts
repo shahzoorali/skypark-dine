@@ -38,9 +38,13 @@ export function liveConfigFor(table: string, given: unknown): LiveConfig | undef
 
 /** Tells every phone at these tables to re-read. Best effort, never throws. */
 export async function notifyTables(tables: Iterable<string>): Promise<void> {
+  await publish([...new Set(tables)].flatMap(table => channels(table)));
+}
+
+async function publish(to: string[]): Promise<void> {
   const host = http(); const key = apiKey();
   if (!host || !key) return;
-  const sends = [...new Set(tables)].flatMap(table => channels(table)).map(channel =>
+  const sends = to.map(channel =>
     fetch(`https://${host}/event`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': key },
@@ -51,6 +55,25 @@ export async function notifyTables(tables: Iterable<string>): Promise<void> {
   await Promise.allSettled(sends).then(results => {
     for (const r of results) if (r.status === 'rejected') console.error('[live] publish failed', r.reason);
   });
+}
+
+/**
+ * The slip printer's own channel (lib/printer.ts), with a code only the server
+ * and the paired program know. Same rule: the notice only says "check now".
+ */
+function printerChannel(): string | undefined {
+  const code = tableKey('\u0000slip-printer');
+  return code ? `/tables/slip-printer-${code}` : undefined;
+}
+
+export function printerLiveConfig(): LiveConfig | undefined {
+  const host = http(); const rt = realtime(); const key = apiKey(); const channel = printerChannel();
+  return host && rt && key && channel ? { url: `wss://${rt}/event/realtime`, host, key, channel } : undefined;
+}
+
+export async function notifyPrinter(): Promise<void> {
+  const channel = printerChannel();
+  if (channel) await publish([channel]);
 }
 
 /** AppSync API keys last at most a year. Update this (or LIVE_EVENTS_KEY_EXPIRES, YYYY-MM-DD) when the key is renewed. */

@@ -301,3 +301,6 @@ a.a-item:hover { background: var(--a-hover); }
 .a-choice input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--a-brand); }
 .a-choice > span { display: grid; gap: 1px; } .a-choice b { font-weight: 600; } .a-choice span span { color: var(--a-ink-2); font-size: 13px; }
 .a-card h2 .a-pill { margin-left: 6px; }
+
+/* Numbered set-up steps (slip printer) */
+.a-steps { margin: 0 0 16px; padding-left: 20px; list-style: decimal; display: grid; gap: 10px; line-height: 1.5; }
