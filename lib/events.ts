@@ -4,7 +4,7 @@
  * Until Skypark has its own events feed, we borrow Hyderabad's upcoming
  * nights from ravist.in/hyd. That page has no public API, so we read the
  * `"events":[...]` array embedded in its React Server Components payload.
- * If the shape changes or the fetch fails, we fall back to static demo data.
+ * If the shape changes or the fetch fails, the list is empty and the section is hidden.
  * Replace this module wholesale once Skypark's own events exist.
  */
 
@@ -24,16 +24,6 @@ export type CafeEvent = {
 };
 
 const SOURCE = 'https://ravist.in/hyd';
-
-const FALLBACK: CafeEvent[] = [
-  { id: 'demo-1', title: 'Sunset Sessions on the Terrace', date: isoIn(2), startTime: '18:30', venue: 'Skypark Cafe', area: 'Banjara Hills', artists: ['Resident DJ'], url: SOURCE },
-  { id: 'demo-2', title: 'Acoustic Thursdays', date: isoIn(4), startTime: '20:00', venue: 'Skypark Cafe', area: 'Banjara Hills', artists: ['Live band'], url: SOURCE },
-  { id: 'demo-3', title: 'Weekend Brunch & Vinyl', date: isoIn(6), startTime: '11:00', venue: 'Skypark Cafe', area: 'Banjara Hills', artists: ['Guest selector'], url: SOURCE },
-];
-
-function isoIn(days: number) {
-  return new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
-}
 
 type RavistEvent = {
   _id: string;
@@ -98,9 +88,9 @@ async function fetchEvents(): Promise<EventsResult> {
         // The event's own ravist page (tickets, lineup, map); ids are hex.
         url: /^[a-f0-9]{24}$/i.test(e._id) ? `${SOURCE}/event/${e._id}` : SOURCE,
       }));
-    return events.length ? { events, live: true } : { events: FALLBACK, live: false };
+    return events.length ? { events, live: true } : { events: [], live: false };
   } catch {
-    return { events: FALLBACK, live: false };
+    return { events: [], live: false };
   }
 }
 

@@ -70,7 +70,7 @@ export function PastOrders() {
   return (
     <>
       <ul className="pastorders">{orders.map(o => <PastOrderRow key={o.id} order={o} />)}</ul>
-      <p className="order__fine">Kept on this phone only: your last 20 bills.</p>
+      <p className="order__fine">Kept on this phone only: your last 3 bills.</p>
       {asking ? (
         <div className="order__confirm" role="alertdialog" aria-labelledby="clear-q">
           <p id="clear-q">Remove all past orders from this phone? This can&rsquo;t be undone.</p>

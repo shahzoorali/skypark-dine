@@ -1,3 +1,4 @@
+import { reelsState } from '@/lib/reels';
 import { activeKeys } from '@/lib/payments/razorpay';
 import { loadOrderingMode, orderingMode } from '@/lib/orderingMode';
 import { ConverseCommand } from '@aws-sdk/client-bedrock-runtime';
@@ -158,6 +159,16 @@ async function sms() {
   return { status: (live && !sandbox.IsInSandbox && dlt ? 'ok' : live ? 'fail' : 'warn') as Status, detail: `${region} · ${parts.join(' · ')}` };
 }
 
+/** Read about once an hour, when someone opens the home page. */
+async function reels() {
+  const { okAt, checkedAt, problem } = await reelsState();
+  if (!checkedAt) return { status: 'off' as Status, detail: 'Not checked yet. It runs when someone opens the home page' };
+  const last = okAt ? `last read ${ago(new Date(okAt).toISOString())}` : 'never read';
+  return problem
+    ? { status: 'warn' as Status, detail: `${problem} · ${last} · guests still see the reels we have` }
+    : { status: 'ok' as Status, detail: `New reels appear by themselves · ${last}` };
+}
+
 /* ── Settings present (names only) ──────────────────────────────────────── */
 
 const SETTINGS: { name: string; needed: boolean; note: string }[] = [
@@ -197,6 +208,7 @@ export async function runHealth(): Promise<HealthReport> {
     timed('google', 'Google sign-in', google),
     timed('whatsapp', 'WhatsApp check service', whatsapp),
     timed('sms', 'SMS codes (AWS)', sms),
+    timed('reels', 'Instagram reels', reels),
   ]);
   const report: HealthReport = {
     at: new Date().toISOString(),

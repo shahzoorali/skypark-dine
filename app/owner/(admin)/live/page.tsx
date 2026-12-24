@@ -31,7 +31,7 @@ export default async function LivePage() {
   const [tables, geo] = await Promise.all([liveTables(), loadGeoLock()]);
   const now = nowIso();
   return (
-    <Page title="Live tables" sub={`${plural(tables.length, 'table')} open, updated ${clock(now, true)}`}>
+    <Page title="Live tables" sub={`${plural(tables.length, 'table')} open, updated ${clock(now, true)}`} actions={<Link className="a-btn" href="/owner/shoutouts">Shoutouts</Link>}>
       <AutoRefresh seconds={10} at={now} />
       {geo.on ? (
         <div className="a-card a-code"><span>Today’s staff code</span><strong>{staffCode(geo)}</strong><span className="a-note">Give it to seated guests whose phone can’t show it’s at the cafe.</span></div>

@@ -47,6 +47,7 @@ export default async function OwnerGuestPage({ params }: { params: Promise<{ id:
   const rows: [string, React.ReactNode][] = [
     ['Phone', d.phone ? <PhoneReveal key="p" id={p.id} masked={maskPhone(d.phone.e164)!} /> : null],
     ['Email', p.account?.email],
+    ['Instagram', d.instagram ? <a key="ig" href={`https://www.instagram.com/${d.instagram.handle}/`} target="_blank" rel="noopener noreferrer">@{d.instagram.handle}</a> : null],
     ['Birthday', d.birthday && dm(d.birthday)],
     ['Anniversary', d.anniversary && dm(d.anniversary)],
     ['Gender', d.gender],

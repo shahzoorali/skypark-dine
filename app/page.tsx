@@ -3,18 +3,20 @@ import { getMenu } from '@/lib/petpooja';
 import { MenuHeader } from '@/components/MenuHeader';
 import { AiWaiter } from '@/components/AiWaiter';
 import { AccountBar, ConsentNotice, ForYou, PrivacyControl } from '@/components/Guest';
+import { InstagramIcon } from '@/components/InstagramIcon';
 import { LegalLinks } from '@/components/LegalPage';
 import { LoyaltyTeaser } from '@/components/Loyalty';
 import { waiterDishes } from '@/lib/waiter';
 import { categoryTiles, withQuery } from '@/lib/categories';
 import { CategoryIcon } from '@/components/CategoryIcons';
-import { ShortsRail, ShoutoutWall } from '@/components/Community';
+import { OwnlyLink } from '@/components/OwnlyLink';
+import { ReelsSection } from '@/components/Reels';
+import { ShoutoutWall } from '@/components/ShoutoutWall';
 import { PastOrdersLink } from '@/components/PastOrders';
 import { RadioBanner } from '@/components/Radio';
 import { EventsSection } from '@/components/EventsSection';
 import { MerchSection } from '@/components/MerchSection';
 import { Suspense } from 'react';
-import { ServicesTeaser } from '@/components/Services';
 import { HomeSearch, type SearchDish } from '@/components/HomeSearch';
 import { itemPhoto, slugify } from '@/lib/photos';
 
@@ -55,6 +57,7 @@ export default async function HomePage({
       <RadioBanner />
 
       <HomeSearch dishes={searchDishes} table={table} />
+      {table ? null : <OwnlyLink />}
 
       <ConsentNotice />
       <AccountBar />
@@ -91,13 +94,13 @@ export default async function HomePage({
       <Suspense fallback={null}>
         <EventsSection />
       </Suspense>
-      <ShortsRail />
+      <Suspense fallback={null}>
+        <ReelsSection />
+      </Suspense>
       <Suspense fallback={null}>
         <MerchSection />
       </Suspense>
-      <ShoutoutWall />
-
-      <ServicesTeaser />
+      <ShoutoutWall table={table} />
 
       <AiWaiter dishes={waiterDishes(menu)} table={table} />
 
@@ -106,6 +109,8 @@ export default async function HomePage({
         {menu.source === 'mock' ? ' · Sample data — not live' : null}
         <br />
         <PrivacyControl />
+        <br />
+        <a className="foot-social" href="https://www.instagram.com/skyparkcafe/" target="_blank" rel="noopener noreferrer"><InstagramIcon /> @skyparkcafe</a>
         <br />
         <LegalLinks className="privacy-footer-link" />
       </p>

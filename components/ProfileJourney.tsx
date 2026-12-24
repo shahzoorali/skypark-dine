@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { DayMonth, type DM } from '@/components/DayMonth';
+import { InstagramIcon } from '@/components/InstagramIcon';
 import { GoogleButton } from '@/components/Guest';
+import { loyalty } from '@/config/loyalty';
 
 type Country = { code: string; name: string; dial: string; flag: string };
 type View = {
@@ -14,11 +16,12 @@ type View = {
   details?: {
     firstName?: string; lastName?: string; birthday?: DM; gender?: 'male' | 'female';
     phone?: { country: string; e164: string; verifiedVia: string };
+    instagram?: string;
     offers?: boolean; diet?: string; allergies?: string[]; anniversary?: DM; foundVia?: string; extrasDone?: boolean;
   };
 };
 
-const STEPS = ['Name', 'Birthday', 'Phone', 'Extras'];
+const STEPS = ['Name', 'Birthday', 'Phone', 'Follow', 'Extras'];
 
 async function post(body: Record<string, unknown>) {
   const res = await fetch('/api/profile', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -38,7 +41,7 @@ export function ProfileJourney({ next, countries, diets, allergies, foundVia }: 
       setView(v);
       const d = v.details ?? {};
       // Resume where they left off.
-      setStep(!d.firstName ? 0 : !d.birthday || !d.gender ? 1 : !d.phone ? 2 : 3);
+      setStep(!d.firstName ? 0 : !d.birthday || !d.gender ? 1 : !d.phone ? 2 : !v.complete ? 3 : 4);
     }).catch(() => setView({ signedIn: false }));
   }, []);
 
@@ -64,7 +67,8 @@ export function ProfileJourney({ next, countries, diets, allergies, foundVia }: 
       {step === 0 ? <NameStep view={view} onDone={go} /> : null}
       {step === 1 ? <BirthdayStep view={view} onDone={go} /> : null}
       {step === 2 ? <PhoneStep view={view} countries={countries} onDone={go} /> : null}
-      {step === 3 ? (
+      {step === 3 ? <FollowStep view={view} onDone={go} /> : null}
+      {step === 4 ? (
         <ExtrasStep view={view} diets={diets} allergies={allergies} foundVia={foundVia} onDone={() => router.push(next)} />
       ) : null}
     </div>
@@ -261,7 +265,45 @@ function PhoneStep({ view, countries, onDone }: { view: View; countries: Country
   );
 }
 
-/* 4 ── Optional extras. */
+/* 4 ── Follow @skyparkcafe. Instagram can't tell us, so we ask for their name and take their word. */
+function FollowStep({ view, onDone }: { view: View; onDone: (v?: View) => void }) {
+  const [handle, setHandle] = useState(view.details?.instagram ?? '');
+  const [opened, setOpened] = useState(false);
+  const [follows, setFollows] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const ready = !!handle.trim() && follows;
+
+  async function save() {
+    setBusy(true); setError(undefined);
+    const { ok, data } = await post({ action: 'save', instagram: handle, follows });
+    setBusy(false);
+    if (ok) onDone(data); else setError(data.error ?? 'Not saved. Please try again.');
+  }
+
+  return (
+    <section className="pj__step">
+      <h1 className="pj__head">Follow us on Instagram</h1>
+      <p className="pj__sub">{loyalty.followRequired ? 'Members follow @skyparkcafe. You need an Instagram account to join.' : 'See what’s on at @skyparkcafe.'}</p>
+      <a className="pj__follow" href="https://www.instagram.com/skyparkcafe/" target="_blank" rel="noopener noreferrer" onClick={() => setOpened(true)}>
+        <InstagramIcon size={24} /> Follow @skyparkcafe
+      </a>
+      <label className="pj__consent">
+        <input type="checkbox" checked={follows} disabled={!opened} onChange={e => setFollows(e.target.checked)} />
+        <span><b>I follow @skyparkcafe</b>{opened ? '' : ' (tap the button above first)'}</span>
+      </label>
+      <label className="pj__field">
+        <span>Your Instagram name</span>
+        <input value={handle} onChange={e => setHandle(e.target.value)} placeholder="@yourname" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={300} />
+      </label>
+      <Err text={error} />
+      <button type="button" className="btn-primary pj__next" disabled={!ready || busy} onClick={save}>Next →</button>
+      {loyalty.followRequired ? null : <button type="button" className="chat__link pj__skip" onClick={() => onDone()}>Skip</button>}
+    </section>
+  );
+}
+
+/* 5 ── Optional extras. */
 function ExtrasStep({ view, diets, allergies, foundVia, onDone }: {
   view: View; diets: string[]; allergies: string[]; foundVia: string[]; onDone: () => void;
 }) {

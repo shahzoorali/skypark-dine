@@ -1,8 +1,11 @@
+import { loyalty } from '@/config/loyalty';
 import type { GuestProfile, ProfileDetails } from '@/lib/guests';
 
 /** Required part of the profile journey done? (Kept tiny: the loyalty API imports it on every call.) */
 export function isComplete(d: ProfileDetails | undefined): boolean {
-  return !!(d?.firstName && d.lastName && d.birthday && d.gender && d.phone);
+  // Members from before the Instagram step (completedAt) keep their card.
+  const follows = !loyalty.followRequired || d?.instagram || d?.completedAt;
+  return !!(d?.firstName && d.lastName && d.birthday && d.gender && d.phone && follows);
 }
 
 const LOOKUP_WINDOW_MS = 60 * 60_000;

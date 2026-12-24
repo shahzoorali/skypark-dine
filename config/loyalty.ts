@@ -15,13 +15,18 @@ export const loyalty = {
   cups: 5,
   /** What the scratch card reveals. */
   scratchReward: { amount: 1000, label: '₹1,000 off your bill' },
+  /**
+   * New members must give their Instagram name and say they follow @skyparkcafe.
+   * Instagram can't confirm it to us. Set to false to make the step optional
+   * (Meta's spam rules are against rewards for follows).
+   */
+  followRequired: true,
   /** Shown under the card. */
   terms: [
     'Every ₹1,000 you pay through this app fills a cup. Spend over a full card carries on to the next one.',
     'Only bills paid in the app count, for now.',
     'Cups, gifts and rewards never expire.',
     'Show your unlocked reward to our staff to use it. Not valid with other offers or exchangeable for cash.',
-    'Your card lives on this phone. Clearing your browser data will lose it.',
   ],
 } as const;
 

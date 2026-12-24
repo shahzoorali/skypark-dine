@@ -2,7 +2,7 @@ import { Breadcrumbs } from '@/components/Breadcrumbs';
 
 export const metadata = { title: 'Privacy — SKYPARK CAFE' };
 
-const UPDATED = '23 December 2026';
+const UPDATED = '25 December 2026';
 
 export default function PrivacyPage() {
   return (
@@ -23,13 +23,14 @@ export default function PrivacyPage() {
         <ul>
           <li><strong>Without signing in, only if you tap &ldquo;Yes, personalise&rdquo;:</strong> a random ID stored in a cookie on your phone, the dishes you look at, favourite, order and rate, and your visit count. No name or number.</li>
           <li><strong>If you sign in with Google:</strong> your name, email address and profile photo from Google, so your history and loyalty card follow you to any phone. We never see your Google password.</li>
-          <li><strong>Your profile, for the loyalty card:</strong> first and last name, birthday (day and month, no year), gender and mobile number. Optional: whether you want offers by SMS / WhatsApp, diet, allergies, wedding anniversary (day and month) and how you found us.</li>
+          <li><strong>Your profile, for the loyalty card:</strong> first and last name, birthday (day and month, no year), gender, mobile number and Instagram name (we ask new members to follow @skyparkcafe). Optional: whether you want offers by SMS / WhatsApp, diet, allergies, wedding anniversary (day and month) and how you found us.</li>
           <li><strong>Checking your number:</strong> we check whether your number is on WhatsApp; no message is sent. If it isn&rsquo;t, we text you a one-time code.</li>
           <li><strong>Orders and payments:</strong> what your table orders, the bill, and the payment status. If you type a name or mobile number when ordering, it goes with the order to the kitchen.</li>
           <li><strong>Your location, when ordering:</strong> we may ask your phone for its location to check you are at the cafe. We check it once and don&rsquo;t save it; your phone just remembers for 3 hours that it passed. You can use a code from our staff instead.</li>
-          <li><strong>Past orders on your phone:</strong> bills from orders you make in the app (up to the last 20) are saved in this browser so you can look at them again. Remove them any time on <a href="/orders">My past orders</a>.</li>
+          <li><strong>Past orders on your phone:</strong> bills from orders you make in the app (up to the last 3) are saved in this browser so you can look at them again. Remove them any time on <a href="/orders">My past orders</a>.</li>
           <li><strong>Loyalty card:</strong> how much you have paid through the app, cups, gifts and rewards. The back of your card shows your name and birthday (day and month) from your profile; social handles are optional. A card photo stays on your phone and is never uploaded.</li>
           <li><strong>Reviews and the AI waiter:</strong> reviews you submit, and your chats with the AI waiter (with your first name if signed in, and any 👍/👎 you give). Our team reads chats to improve the waiter; they are deleted after 90 days, or straight away if you ask us to forget you.</li>
+          <li><strong>Shoutouts:</strong> what you post on the home page wall is public, with your first name if you are signed in, or your table number if not. It shows for 24 hours and is deleted after 7 days. We also note the table, and staff can hide a message.</li>
           <li><strong>Loyalty members, only if you say yes to &ldquo;get to know you&rdquo;:</strong> your visits (day, time, table, what the table ordered, the bill and what you paid in the app), which dishes were yours and who you came with, if you tell us, and the habits we work out from them, such as your usual day and dish.</li>
           <li><strong>Food needs:</strong> choices like &ldquo;low sugar&rdquo;, each saved only when you pick it or say yes. We don&rsquo;t keep health conditions in your profile, though anything you type to the AI waiter stays in that chat for up to 90 days.</li>
           <li><strong>Waiter memory (only if you say yes):</strong> short notes the AI waiter learns from your chats, like tastes, habits and feedback, so it can suggest better next time. See, delete or switch it off any time at <a href="/memory">What I remember</a>. Switching it off deletes them.</li>

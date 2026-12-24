@@ -76,6 +76,16 @@ export async function notifyPrinter(): Promise<void> {
   if (channel) await publish([channel]);
 }
 
+/** The public Shoutouts wall (lib/shoutouts.ts); the notice only says "read it again". */
+const SHOUTOUTS = '/tables/shoutouts-wall-public';
+
+export function shoutoutsLiveConfig(): LiveConfig | undefined {
+  const host = http(); const rt = realtime(); const key = apiKey();
+  return host && rt && key ? { url: `wss://${rt}/event/realtime`, host, key, channel: SHOUTOUTS } : undefined;
+}
+
+export const notifyShoutouts = () => publish([SHOUTOUTS]);
+
 /** AppSync API keys last at most a year. Update this (or LIVE_EVENTS_KEY_EXPIRES, YYYY-MM-DD) when the key is renewed. */
 export function liveKeyExpiry() {
   const date = process.env.LIVE_EVENTS_KEY_EXPIRES || '2027-12-20';

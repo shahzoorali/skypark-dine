@@ -22,6 +22,7 @@ function view(profile: GuestProfile) {
     details: {
       firstName: d.firstName, lastName: d.lastName, birthday: d.birthday, gender: d.gender,
       phone: d.phone ? { country: d.phone.country, e164: d.phone.e164, verifiedVia: d.phone.verifiedVia } : undefined,
+      instagram: d.instagram?.handle,
       offers: d.offersConsent?.yes, diet: d.diet, allergies: d.allergies, anniversary: d.anniversary, foundVia: d.foundVia,
       extrasDone: !!d.extrasAt,
     },
@@ -36,7 +37,7 @@ export async function GET() {
 }
 
 /**
- * { action: 'save', ...fields }               — names / birthday / gender / extras
+ * { action: 'save', ...fields }               — names / birthday / gender / instagram + follows / extras
  * { action: 'phone-start', country, number }  — on WhatsApp: accepted; otherwise an SMS code
  * { action: 'phone-verify', code }
  */

@@ -68,10 +68,10 @@ Guest orders from the table; rounds go to the kitchen as KOTs; guest asks for th
 - Every phone that was part of the visit goes to `/thanks`, not only the payer.
 - **Settled at the counter**: a till `close` on a table that has a bill also opens `/thanks`, worded "settled at the counter" with the bill total. A close without a bill (cleared or cancelled table) does not. The close callback is not known to say *paid*, so a billed table that staff void and close would show it too.
 - To order again the guest scans the QR: a fresh load of a table link clears the ended mark. QR codes are fixed, so a saved or retyped table link counts as a scan too.
-- `/orders` "My past orders": last 20 bills (app or counter), in localStorage on that phone only; starts empty for visits before this change. Cleared there, or by "forget me". Linked from `/thanks` and the home page.
+- `/orders` "My past orders": last 3 bills (`KEEP` in `lib/visit.ts`; was 20 until 25 Dec 2026) (app or counter), in localStorage on that phone only; starts empty for visits before this change. Cleared there, or by "forget me". Linked from `/thanks` and the home page.
 
 ## Till-only tables (tested 22 Dec 2026)
-- An item added on the POS to Table 15, with no app order on that table, did **not** reach the app: no callback arrived and `/api/orders?table=15` showed nothing. PetPooja seems to call back only for tables whose first order came from the app (Table 10 on 21 Dec got staff-added KOTs after an app order). Ask PetPooja whether callbacks can cover till-opened tables, or whether there is an API to read a table's running order. Callbacks are now logged; see [[Server Logs]].
+- An item added on the POS to Table 15, with no app order on that table, did **not** reach the app: no callback arrived and `/api/orders?table=15` showed nothing. PetPooja seems to call back only for tables whose first order came from the app (Table 10 on 21 Dec got staff-added KOTs after an app order). PetPooja confirmed this is by design (see below). Callbacks are now logged; see [[Server Logs]].
 
 ## Live sync was never on in production (found 22 Dec 2026)
 - `amplify.yml` copies only whitelisted env names into `.env.production`; `LIVE_EVENTS_` and `TABLE_KEY_` were missing, so the server had no AppSync settings or table-code secret. Phones got no `live` config and never heard about changes (a Table 15 bill reached the server but not the phone). Fixed by adding both prefixes. **Any new env var must be added to that grep too.**
@@ -81,3 +81,10 @@ Guest orders from the table; rounds go to the kitchen as KOTs; guest asks for th
 - "Bill requested" polls every 8 s in live mode, and after 20 s offers "Check again" and the counter.
 - The tab remembers its table (`skypark.table` in sessionStorage, 6 h, `lib/visit.ts`); `VisitGuard` puts `?table=` back on `/`, `/menu` and `/dish` after pages without it. Cleared when the bill is paid.
 - Order and bill replies now use the phone's table code, so the order bar stays once `TABLE_KEY_REQUIRED=1`.
+
+## PetPooja's answers (received 22 Dec 2026)
+- **Payment types**: if we don't call `bill_settlement` after `request_bill`, the cashier settles the bill at the till with any payment type set up there. PetPooja can add a separate payment type for us on request. `bill_settlement` itself still always records CASH.
+- **Callbacks**: KOT callbacks are sent only for orders started through the API, never for orders added on the POS.
+- **Running order**: there is no API that shares KOT data, so a table opened on the till can't be shown in the app.
+- **Bill callback**: `/bill` sends every item on the order, including items staff added by editing an app order's KOT. We asked about till-opened tables; the answer only covers orders started by the API, so assume no bill callback for till-only tables.
+- **Open choice (owner)**: keep automatic settlement and have cashiers use a new "Cash at counter" type for real cash (till "Cash" then means app payments), or stop calling `bill_settlement` and have cashiers settle app-paid bills with an app payment type.

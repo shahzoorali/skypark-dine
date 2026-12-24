@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { post, useAction, useDesk } from './client';
+import { Switch, post, useAction, useDesk } from './client';
 
 export function ClearTable({ table, id, text }: { table: string; id: string; text: string }) {
   const { ask } = useDesk();
@@ -23,6 +23,21 @@ export function ReviewButtons({ id, status }: { id: string; status: 'pending' | 
       {status !== 'rejected' ? <button className="a-btn" disabled={busy} onClick={() => set('rejected')}>Hide</button> : null}
     </div>
   );
+}
+
+export function ShoutoutButton({ id, hidden }: { id: string; hidden: boolean }) {
+  const { busy, run } = useAction();
+  return (
+    <div className="a-row" style={{ marginTop: 12 }}>
+      <button className="a-btn" disabled={busy} onClick={() => run(() => post('/api/owner/shoutouts', { id, hide: !hidden }), hidden ? 'Guests can see it again.' : 'Hidden from guests.')}>{hidden ? 'Show again' : 'Hide'}</button>
+    </div>
+  );
+}
+
+/** Opens or closes the whole wall. */
+export function WallSwitch({ closed }: { closed: boolean }) {
+  const { busy, run } = useAction();
+  return <label className="a-row">Wall {closed ? 'closed' : 'open'}<Switch on={!closed} label="Shoutouts wall open" disabled={busy} onChange={() => void run(() => post('/api/owner/shoutouts', { closed: !closed }), closed ? 'The wall is open.' : 'The wall is closed.')} /></label>;
 }
 
 /** Masked phone with a Show button; showing it is logged. */

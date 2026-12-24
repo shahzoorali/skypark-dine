@@ -41,7 +41,7 @@ export default function TermsPage() {
 
       <h2>Loyalty card</h2>
       <ul>
-        {loyalty.terms.filter(t => !/this phone/i.test(t)).map(t => <li key={t}>{t}</li>)}
+        {loyalty.terms.map(t => <li key={t}>{t}</li>)}
         <li>The card needs a Google sign-in and a finished profile. We may change or end the programme with notice in the app; rewards already unlocked stay valid.</li>
         <li>We may cancel cups or rewards gained by misuse, such as payments later refunded or reversed.</li>
       </ul>

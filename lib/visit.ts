@@ -27,7 +27,7 @@ export interface PastOrder {
 const VISIT = 'skypark.visit';
 const PAST = 'skypark.pastorders';
 const ENDED = 'skypark.ended';
-const KEEP = 20;
+const KEEP = 3;
 /** Sent on window when this phone's bill is paid; VisitGuard opens /thanks. */
 export const FINISHED = 'skypark:finished';
 
@@ -183,7 +183,7 @@ function read(): PastOrder[] {
   if (past) return past;
   try {
     const saved = JSON.parse(localStorage.getItem(PAST) ?? '[]') as PastOrder[];
-    past = Array.isArray(saved) ? saved.filter(o => o?.id && o.bill && Array.isArray(o.items)) : NONE;
+    past = Array.isArray(saved) ? saved.filter(o => o?.id && o.bill && Array.isArray(o.items)).slice(0, KEEP) : NONE;
   } catch {
     past = NONE;
   }

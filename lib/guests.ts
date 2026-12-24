@@ -101,6 +101,8 @@ export interface ProfileDetails {
   gender?: 'male' | 'female';
   /** Set only after the number is checked (on WhatsApp, or an SMS code). */
   phone?: { country: string; e164: string; verifiedVia: 'whatsapp' | 'sms' | 'test'; verifiedAt: string };
+  /** Their Instagram name, given when they said they follow @skyparkcafe (not checked with Instagram). */
+  instagram?: { handle: string; followSaidAt: string };
   offersConsent?: { yes: boolean; at: string };
   diet?: string;
   allergies?: string[];
@@ -211,6 +213,7 @@ export const guestStore: GuestStore = {
     // And their saved waiter chats.
     await (await import('@/lib/chats')).forgetGuestChats(id).catch(() => {});
     // And their link to payments on table bills.
+    await (await import('@/lib/shoutouts')).forgetShoutouts(id).catch(error => console.error('[guests] could not remove shoutouts', error));
     await (await import('@/lib/orders/store')).forgetGuestInOrders(id).catch(error => console.error('[guests] could not unlink orders', error));
   },
   async signIn(currentId, account) {

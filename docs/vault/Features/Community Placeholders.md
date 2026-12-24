@@ -1,7 +1,9 @@
 # Community Placeholders
 
-In `components/Community.tsx`, all marked as placeholders in the UI:
-- **Shorts** — random public YouTube Shorts (not Skypark's), played via youtube-nocookie on tap.
-- **Shoutouts** — demo chat wall; posts stay in the browser, fake messages trickle in every 15 s.
-- **Services** teaser — `components/Services.tsx`.
-Also see [[Events]] (ravist data) and [[Merchandise]].
+The home page rows below the menu. **Nothing here is a placeholder any more** (since 25 Dec 2026); the name is kept for links.
+- **What's on**: [[Events]], hidden when the source fails.
+- **Skypark shorts**: [[Instagram Reels]].
+- **Merchandise**: [[Merchandise]].
+- **Shoutouts**: [[Shoutouts]].
+- The Services "coming soon" teaser was removed.
+- **Home delivery**: `components/OwnlyLink.tsx`, link to Ownly, only when the address has no `?table=`. Logo saved as `public/brand/ownly.svg`.

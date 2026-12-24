@@ -1,7 +1,9 @@
 /**
  * The profile journey a guest finishes before getting the loyalty card.
  *
- * Required: first and last name, birthday (day + month), gender, and a checked phone.
+ * Required: first and last name, birthday (day + month), gender, a checked phone,
+ * and following @skyparkcafe on Instagram (config/loyalty.ts followRequired; the
+ * guest's word, as Instagram has no way for a website to check).
  * Phone check: if the number is on WhatsApp (our wa.skyparkcafe.in service; no
  * message is sent) it is accepted; otherwise we text a 6-digit code (AWS SNS).
  * SMS_MODE=aws sends real texts; anything else shows the code on screen (test).
@@ -12,6 +14,7 @@ import { getCountries, getCountryCallingCode, parsePhoneNumberFromString, type C
 import type { DayMonth, GuestProfile, ProfileDetails } from '@/lib/guests';
 import { newCard } from '@/lib/loyalty';
 import { isComplete } from '@/lib/profileCore';
+import { cleanSocial } from '@/lib/socials';
 
 export { isComplete };
 
@@ -85,6 +88,14 @@ export function applyDetails(profile: GuestProfile, raw: Record<string, unknown>
   if ('gender' in raw) {
     if (raw.gender !== 'male' && raw.gender !== 'female') return 'Please pick one.';
     d.gender = raw.gender;
+  }
+  if ('instagram' in raw) {
+    const { handle, error } = cleanSocial('instagram', raw.instagram);
+    if (error) return error;
+    if (!handle) return 'Please add your Instagram name.';
+    if (handle.toLowerCase() === 'skyparkcafe') return 'That’s us! Please add your own Instagram name.';
+    if (raw.follows !== true) return 'Please follow @skyparkcafe first.';
+    d.instagram = { handle, followSaidAt: now };
   }
   if ('extras' in raw) {
     const x = (raw.extras ?? {}) as Record<string, unknown>;
