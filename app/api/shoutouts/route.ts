@@ -36,9 +36,9 @@ export async function POST(request: Request) {
 
   const id = jar.get(GUEST_COOKIE)?.value;
   const guest = id ? await guestStore.get(id) : undefined;
-  // First name only when signed in, and then never with the table: the wall is public.
+  // First name only: the wall is public. The table is shown beside it.
   const first = guest?.account ? (guest.details?.firstName ?? guest.account.name)?.trim().split(/\s+/)[0]?.slice(0, 20) : undefined;
-  const name = first && !('error' in cleanShoutout(first)) ? first : `Table ${table}`;
+  const name = first && !('error' in cleanShoutout(first)) ? first : 'Guest';
   const refused = await addShoutout({ name, text: clean.text, table, guestId: guest?.id });
   if (refused) return fail(refused, 409);
   await notifyShoutouts();

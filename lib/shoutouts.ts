@@ -24,7 +24,7 @@ export async function publicWall() {
   const since = Date.now() - SHOW_MS;
   return {
     closed: Boolean(wall.closed),
-    messages: wall.closed ? [] : wall.list.filter(m => !m.hidden && Date.parse(m.at) > since).slice(-SHOWN).map(({ id, at, name, text }) => ({ id, at, name, text })),
+    messages: wall.closed ? [] : wall.list.filter(m => !m.hidden && Date.parse(m.at) > since).slice(-SHOWN).map(({ id, at, name, text, table }) => ({ id, at, name, text, table })),
   };
 }
 

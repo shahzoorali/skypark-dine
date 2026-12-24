@@ -6,7 +6,7 @@ import { tableCode } from '@/components/Ordering';
 import type { LiveConfig } from '@/lib/live';
 import { listen } from '@/lib/liveSocket';
 
-interface Message { id: string; at: string; name: string; text: string }
+interface Message { id: string; at: string; name: string; text: string; table: string }
 interface Wall { closed: boolean; messages: Message[]; live?: LiveConfig }
 
 /** Live messages from guests (lib/shoutouts.ts). Listens only while it is on screen. */
@@ -102,7 +102,7 @@ export function ShoutoutWall({ table }: { table?: string }) {
           {/* Latest few only: a scroll box inside the page traps thumbs on phones. */}
           {wall?.messages.slice(-6).map(m => (
             <li key={m.id} className="shout__msg">
-              <span className="shout__name">{m.name}</span>
+              <span className="shout__name">{m.name} <span className="shout__table">Table {m.table}</span></span>
               <span className="shout__text">{m.text}</span>
               <time className="shout__time" dateTime={m.at}>{ago(now - Date.parse(m.at))}</time>
             </li>
@@ -114,7 +114,7 @@ export function ShoutoutWall({ table }: { table?: string }) {
             <input id="shout-input" value={text} onChange={e => { setText(e.target.value); setError(''); }} maxLength={140} placeholder="Say something to the room…" enterKeyHint="send" autoComplete="off" />
             <button type="submit" disabled={busy || !text.trim()}>{busy ? 'Sending' : 'Send'}</button>
             <p className={`shout__note${error ? ' shout__note--bad' : ''}`} role={error ? 'alert' : undefined}>
-              {error || `Everyone using the app sees this, from ${account ? 'your first name' : `Table ${table}`}.`}
+              {error || `Everyone using the app sees this, with ${account ? 'your first name and ' : ''}Table ${table}.`}
             </p>
           </form>
         ) : <p className="shout__note shout__scan">At the cafe? Scan the QR code on your table to post.</p>}
