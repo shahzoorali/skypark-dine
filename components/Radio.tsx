@@ -16,13 +16,16 @@ import { usePathname } from 'next/navigation';
 export const STATION = {
   title: 'Ravist Radio',
   by: 'House & techno · 24/7',
-  cover: '/radio/ravist-live.svg',
+  /** Shown when the radio is off, and for songs without a cover that loads. */
+  cover: '/radio/skypark-cover.svg',
+  /** The same picture for lock screens, which often can't show an SVG. */
+  coverJpeg: '/radio/skypark-cover.jpg',
   stream: 'https://stream.ravist.in/',
 };
 
 type Status = 'idle' | 'connecting' | 'live' | 'error';
 type Now = { artist: string; track: string; genre: string | null; art: string | null; release: string | null };
-type State = { status: Status; bannerInView: boolean; now: Now | null };
+type State = { status: Status; bannerInView: boolean; now: Now | null; /** A song cover that didn't load. */ badArt?: string };
 // Start "in view" so the homepage renders with the bar tucked away (server and
 // first client paint agree); the banner's observer corrects it right after.
 let state: State = { status: 'idle', bannerInView: true, now: null };
@@ -115,16 +118,24 @@ function fail() {
   if (audio) { audio.removeAttribute('src'); audio.load(); }
 }
 
+const artOf = (s: State) => (s.now?.art && s.now.art !== s.badArt ? s.now.art : null);
+
+function coverFailed() {
+  const art = artOf(state);
+  if (art) { set({ badArt: art }); syncMediaSession(); }
+}
+
 function syncMediaSession() {
   if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || state.status === 'idle') return;
   const n = state.now;
+  const art = artOf(state);
   navigator.mediaSession.metadata = new MediaMetadata({
     title: n ? n.track : STATION.title,
     artist: n ? n.artist : 'ravist intelligence',
     album: n?.release ?? 'Skypark Radio · ravist',
-    artwork: n?.art
-      ? [{ src: n.art, sizes: '1000x1000', type: 'image/jpeg' }]
-      : [{ src: STATION.cover, sizes: '600x600', type: 'image/svg+xml' }],
+    artwork: art
+      ? [{ src: art, sizes: '1000x1000', type: 'image/jpeg' }]
+      : [{ src: STATION.coverJpeg, sizes: '1000x1000', type: 'image/jpeg' }],
   });
 }
 
@@ -165,7 +176,7 @@ function useRadio() {
     toggle: () => (on ? stop() : start()),
     title: n ? n.track : STATION.title,
     by: n ? [n.artist, n.genre].filter(Boolean).join(' · ') : STATION.by,
-    cover: n?.art ?? STATION.cover,
+    cover: artOf(s) ?? STATION.cover,
   };
 }
 
@@ -216,7 +227,7 @@ export function RadioBar() {
       >
         <div className="radio__inner">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="radio__thumb" src={cover} alt="" width={36} height={36} referrerPolicy="no-referrer" />
+          <img className="radio__thumb" src={cover} alt="" width={36} height={36} referrerPolicy="no-referrer" onError={coverFailed} />
           <span className="radio__info">
             <span className="radio__title">{title}</span>
             <span className="radio__sub" aria-live="polite">
@@ -253,7 +264,7 @@ export function RadioBanner() {
       <div key={cover} className="rbanner__bg is-current" style={{ backgroundImage: `url("${cover}")` }} aria-hidden="true" />
       <div className="rbanner__cover">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img key={cover} src={cover} alt={now ? `${now.track} by ${now.artist}, cover` : `${STATION.title} cover`} width={600} height={600} referrerPolicy="no-referrer" />
+        <img key={cover} src={cover} alt={now && cover === now.art ? `${now.track} by ${now.artist}, cover` : 'Skypark Radio cover'} width={600} height={600} referrerPolicy="no-referrer" onError={coverFailed} />
       </div>
       <div className="rbanner__body">
         <div className="rbanner__top">
